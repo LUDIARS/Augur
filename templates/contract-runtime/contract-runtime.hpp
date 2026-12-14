@@ -45,7 +45,6 @@
 #include <mutex>
 #include <optional>
 #include <random>
-#include <regex>
 #include <string>
 #include <system_error>
 #include <type_traits>
@@ -149,7 +148,8 @@ inline std::int64_t floor_div(std::int64_t value, std::int64_t divisor) {
 
 inline std::string date_label(std::int64_t days) {
   const CivilDate date = civil_from_days(days);
-  char buffer[16];
+  // Room for the widest values the types allow, so GCC's -Wformat-truncation has nothing to report.
+  char buffer[48];
   std::snprintf(buffer, sizeof buffer, "%04lld-%02u-%02u", static_cast<long long>(date.year), date.month, date.day);
   return buffer;
 }
@@ -284,14 +284,41 @@ inline std::error_code archive_day(const std::filesystem::path& directory, const
   return {};
 }
 
+// The archived file's day, when its name matches
+// /^\.?contracts-(\d{4}-\d{2}-\d{2})(?:\..*)?\.(?:jsonl|part)$/ (the TS runtime's pattern).
+// Hand-written rather than std::regex: GCC inlines libstdc++'s regex into every
+// contract-wrapped source and reports -Wmaybe-uninitialized under -O2 there.
+inline std::optional<std::string> archive_day(const std::string& name) {
+  std::size_t at = name.size() > 0 && name[0] == '.' ? 1 : 0;
+  static constexpr char kPrefix[] = "contracts-";
+  if (name.compare(at, sizeof kPrefix - 1, kPrefix) != 0) return std::nullopt;
+  at += sizeof kPrefix - 1;
+  if (name.size() < at + 10) return std::nullopt;
+  const std::string day = name.substr(at, 10);
+  for (std::size_t i = 0; i < day.size(); ++i) {
+    const bool dash = i == 4 || i == 7;
+    if (dash ? day[i] != '-' : (day[i] < '0' || day[i] > '9')) return std::nullopt;
+  }
+  // The rest is "." [any characters but line terminators] ".jsonl" | ".part", where the
+  // middle part may be absent: it starts with '.' and ends with one of the suffixes.
+  const std::string rest = name.substr(at + 10);
+  if (rest.empty() || rest[0] != '.') return std::nullopt;
+  if (rest.find_first_of("\r\n") != std::string::npos) return std::nullopt;
+  const auto ends_with = [&](const char* suffix) {
+    const std::size_t length = std::char_traits<char>::length(suffix);
+    return rest.size() >= length && rest.compare(rest.size() - length, length, suffix) == 0;
+  };
+  if (!ends_with(".jsonl") && !ends_with(".part")) return std::nullopt;
+  return day;
+}
+
 inline void prune_archive(const std::filesystem::path& directory, const std::string& today) {
   namespace fs = std::filesystem;
-  static const std::regex archive_name(R"(^\.?contracts-(\d{4}-\d{2}-\d{2})(?:\..*)?\.(?:jsonl|part)$)");
   const std::string cutoff = date_label(days_of_label(today) - retention_days());
   for (const auto& entry : fs::directory_iterator(directory / kArchiveDir)) {
     const std::string name = entry.path().filename().string();
-    std::smatch match;
-    if (std::regex_match(name, match, archive_name) && match[1].str() < cutoff) {
+    const auto day = archive_day(name);
+    if (day && *day < cutoff) {
       std::error_code ignored;
       fs::remove(entry.path(), ignored);
     }

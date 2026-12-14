@@ -90,9 +90,19 @@ int escaped() {
   return 0;
 }
 
+// One line per name after the scenario: "<day>" when it is an archive name, "-" otherwise.
+int archive_names(int argc, char** argv) {
+  for (int i = 3; i < argc; ++i) {
+    const auto day = augur::detail::archive_day(argv[i]);
+    std::printf("%s\n", day ? day->c_str() : "-");
+  }
+  return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
+  if (argc >= 3 && std::string(argv[2]) == "archive-names") return archive_names(argc, argv);
   if (argc != 3) return 64;
   augur::testing::now_override().store(std::stoll(argv[1]));
   const std::string scenario = argv[2];

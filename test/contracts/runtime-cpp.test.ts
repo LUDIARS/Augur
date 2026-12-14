@@ -175,4 +175,21 @@ describe('contract runtime template (contract-runtime.hpp)', () => {
     drive(dir, '2026-10-14T03:00:00.000Z', 'ok', '1');
     expect(readdirSync(join(dir, 'archive')).sort()).toEqual(['contracts-2026-10-13.jsonl', 'unrelated.txt']);
   });
+
+  it('recognises archive names exactly like the TS runtime pattern', (context) => {
+    if (!compiled() || !('executable' in build)) return context.skip();
+    const pattern = /^\.?contracts-(\d{4}-\d{2}-\d{2})(?:\..*)?\.(?:jsonl|part)$/;
+    const names = [
+      'contracts-2026-10-05.jsonl', '.contracts-2026-10-01.9.9.part', 'contracts-2026-10-05.part',
+      'contracts-2026-10-05..jsonl', 'contracts-2026-10-05.x.y.jsonl', 'contracts-2026-10-05.jsonl.part',
+      'contracts-2026-10-05', 'contracts-2026-10-05jsonl', 'contracts-2026-10-05.xjsonl', 'contracts-2026-10-05.json',
+      'contracts-2026-1-05.jsonl', 'contracts-2026/10/05.jsonl', 'contracts-2026-10-0a.jsonl', '..contracts-2026-10-05.jsonl',
+      'xcontracts-2026-10-05.jsonl', 'contracts-2026-10-05.a\rb.jsonl', 'contracts-2026-10-05.a\nb.jsonl',
+      'contracts-2026-10-05-extra.jsonl', 'contracts-٢٠٢٦-10-05.jsonl', 'unrelated.txt', '.part', 'contracts-.jsonl',
+    ];
+    const result = spawnSync(build.executable, ['0', 'archive-names', ...names], { encoding: 'utf8' });
+    expect(result.status).toBe(0);
+    const expected = names.map((name) => pattern.exec(name)?.[1] ?? '-');
+    expect(result.stdout.split('\n').slice(0, -1)).toEqual(expected);
+  });
 });
