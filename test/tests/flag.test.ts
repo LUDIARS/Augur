@@ -65,7 +65,9 @@ async function operationsFor(baseUrl: string, withVerdict: boolean) {
   const root = mkdtempSync(join(tmpdir(), 'augur-flag-'));
   const repo = join(root, 'repo');
   makeRepository(repo);
-  const store = new JsonlRunStore(join(root, 'runs.jsonl'), { retentionDays: 30, maxRunsPerRepository: 20 });
+  // The fixture run is dated 2026-08-23. This suite is about the flag client, not retention, so keep the run
+  // regardless of today's date (with 30 days it expired on 2026-11-21 and every flag case read "run not found").
+  const store = new JsonlRunStore(join(root, 'runs.jsonl'), { retentionDays: 36_500, maxRunsPerRepository: 20 });
   const run = runRecord({
     repoPath: repo,
     ...(withVerdict ? { verdict: { decision: 'accept' as const, by: 'session:test', at: '2026-08-23T00:01:00.000Z' } } : {}),
