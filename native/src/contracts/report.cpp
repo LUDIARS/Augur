@@ -1,6 +1,7 @@
 #include "contracts/report.hpp"
 
 #include "contracts/summary.hpp"
+#include "support/js_text.hpp"
 
 #include "lapilli/json.hpp"
 #include "lapilli/text.hpp"
@@ -94,14 +95,15 @@ std::string pad_end(std::string text, std::size_t width) {
 
 std::string format_contracts_text(const Json& summary) {
     std::string out;
-    for (const Json& entry : summary.at("contracts"))
-        out += lapilli::text::js_trim_end(pad_end(text_of(entry.at("state")), 9) + " " +
-                                          pad_end(text_of(entry.at("id")), 6) + " " +
-                                          pad_end(text_of(entry.at("symbol")), 20) + " calls " +
-                                          pad_end(number_of(entry.at("calls")), 5) +
-                                          " violations " + number_of(entry.at("violationTotal")) +
-                                          " " + detail(entry)) +
-               "\n";
+    for (const Json& entry : summary.at("contracts")) {
+        const std::string line = pad_end(text_of(entry.at("state")), 9) + " " +
+                                 pad_end(text_of(entry.at("id")), 6) + " " +
+                                 pad_end(text_of(entry.at("symbol")), 20) + " calls " +
+                                 pad_end(number_of(entry.at("calls")), 5) + " violations " +
+                                 number_of(entry.at("violationTotal")) + " " + detail(entry);
+        // js_trim_end は対にならないサロゲートを読めないので、先に外へ出す形にする
+        out += lapilli::text::js_trim_end(to_well_formed(line)) + "\n";
+    }
     return out + contract_summary_line(summary) + "\n";
 }
 

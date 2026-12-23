@@ -200,6 +200,7 @@ export default [
     box.write("repo/augur.contracts.json", { version: 1, importFrom: "augur/contract_runtime.hpp", contracts: [entry("C-1", "area", { module: "contracts/link.hpp" })] });
   }),
   { name: "report verdicts", ...wrapped(verdicts, ["--all", "--json"], ["--all"], ["--all", "--markdown"], ["--since", "2026-01-02T00:00:00Z", "--json"], ["--since", "2026-01-06T00:00:00+00:00", "--acceptance"], ["--since", "2026-01-05T00:00:00.001Z", "--markdown"]) },
+  { name: "report half of a surrogate pair", ...wrapped((ids) => [said(ids["C-1"], "contract violated", "C-1", { reason: "x\ud83d", where: "\ude00" })], ["--all", "--json"], ["--all"], ["--all", "--markdown"], ["--since", "2026-01-01T00:00:00Z", "--acceptance"]) },
   { name: "report odd times and lines", ...wrapped(oddTimes, ["--all", "--json"], ["--since", "2026-01-05T00:00:00Z"]) },
   report("json and markdown", ["--all", "--json", "--markdown"]),
   report("acceptance and markdown", ["--since", "2026-01-05T00:00:00Z", "--acceptance", "--markdown"]),
