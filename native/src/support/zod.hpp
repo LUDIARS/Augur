@@ -1,8 +1,8 @@
 #pragma once
 // zod v3 のうち、Augur の schema が使う部分の写し。Praeforma native (src/pf/zod, 55479bb)
 // から持ってきて、 passthrough・startsWith・datetime を足し、使わない部分
-// (tuple・union・nullable・partial 系・flatten) を外した。 検査の順、既定の文言、safeParse の出力
-// (キーは定義の順) を zod と同じにする。
+// (tuple・nullable・partial 系・flatten) を外した。 検査の順、既定の文言、safeParse の出力
+// (キーは定義の順)、問題の 1 件ずつの形 (ZodIssue) を zod と同じにする。
 //   値が無い (undefined) は nullptr で表す
 #include "lapilli/json.hpp"
 
@@ -20,14 +20,26 @@ using lapilli::Json;
 struct Issue {
     std::vector<Json> path; // キーは文字列、配列の位置は数
     std::string message;
+    // ZodIssue の残りの項目 (code、expected など)。zod が作る順
+    Json detail = {{"code", "custom"}};
+    // zod は項目を足した順に書き出す。message が path より先に来る種類がある
+    bool message_first = true;
 };
+// ZodIssue と同じ形の JSON
+Json to_json(const Issue& issue);
+// ZodError#message: 問題の一覧を 2 字下げの JSON にしたもの
+std::string error_message(const std::vector<Issue>& issues);
 
 class Context {
 public:
     Context() = default;
     // 同じ位置から始める検査 (superRefine)
     explicit Context(std::vector<Json> path) : path_(std::move(path)) {}
+    // superRefine の addIssue({ code: custom, message })
     void add(std::string message) { issues_.push_back({path_, std::move(message)}); }
+    void add(std::string message, Json detail, bool message_first = false) {
+        issues_.push_back({path_, std::move(message), std::move(detail), message_first});
+    }
     // zod の INVALID (aborted)。dirty (検査だけ落ちた) と分ける。入れ物は中身が aborted なら
     // aborted
     void abort() { aborted_ = true; }
@@ -69,6 +81,9 @@ public:
     std::shared_ptr<StringSchema> datetime() const;
     std::shared_ptr<StringSchema> regex(std::function<bool(const std::string&)> test,
                                         std::string message = "Invalid") const;
+    // regex と同じ検査で、ZodIssue の項目だけが違うもの (startsWith・datetime)
+    std::shared_ptr<StringSchema> pattern(std::function<bool(const std::string&)> test,
+                                          std::string message, Json detail) const;
     std::optional<Json> parse(const Json* value, Context& ctx) const override;
 
 private:
@@ -77,6 +92,7 @@ private:
         double value = 0;
         std::function<bool(const std::string&)> test;
         std::string message;
+        Json detail; // regex の ZodIssue の項目
     };
     std::vector<Check> checks_;
     std::shared_ptr<StringSchema> with(Check check) const;
@@ -132,6 +148,8 @@ SchemaPtr record(SchemaPtr value, SchemaPtr key = nullptr);
 // z.literal(v): === でなければ "Invalid literal value, expected <JSON.stringify(v)>" (値が無くても
 // Required にはならない)
 SchemaPtr literal(Json value);
+// z.union([...]): 問題なく通った最初の選択肢を採る。どれも通らなければ "Invalid input"
+SchemaPtr union_(std::vector<SchemaPtr> options);
 // z.discriminatedUnion(key, [...]): object でなければ型の問題、key の値に当たる選択肢が無ければ
 //"Invalid discriminator value. Expected 'a' | 'b'" (位置は key)。当たればその選択肢で検査する
 SchemaPtr discriminated_union(std::string key,

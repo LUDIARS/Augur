@@ -10,8 +10,9 @@ namespace augur {
 namespace {
 
 // 2 回書いてよい旗。ほかは、2 つ目を黙って捨てずに誤りにする
-constexpr std::array<std::string_view, 6> repeatable{"--quality",  "--rule",   "--program",
-                                                     "--business", "--anchor", "--ux"};
+// --bundle を重ねられるのは tests exec-plan だけ。tests run は 2 つ目を自分で断る
+constexpr std::array<std::string_view, 7> repeatable{
+    "--quality", "--rule", "--program", "--business", "--anchor", "--ux", "--bundle"};
 
 // 値を取らない旗
 constexpr std::array<std::string_view, 21> boolean{

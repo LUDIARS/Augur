@@ -16,6 +16,12 @@ const std::vector<std::string>& test_statuses();
 
 // repo からの相対パスで、区切りは / だけ、.. を含まない
 zod::SchemaPtr repository_file_schema();
+// 台帳 version 2 の実行宣言の項目 (EXECUTION_DECLARATION_FIELDS)
+const std::vector<std::string>& execution_declaration_fields();
+// テストが要るホストの資源 { id, mode, scope }
+zod::SchemaPtr test_resource_schema();
+// 検証対象 { prHeadSha, baseSha, treeHash }
+zod::SchemaPtr run_subject_schema();
 zod::SchemaPtr test_record_schema();
 zod::SchemaPtr run_record_schema();
 

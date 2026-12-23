@@ -43,6 +43,20 @@ Expected<Bundle> choose(const RunInput& input, const std::string& repo_path,
     }
     Bundle bundle = select_bundle(registry, request, anchors);
     if (bundle.tests.empty()) return Unexpected(failed("test bundle is empty", 3));
+    // run は 1 件ずつ順に動かすだけで、setup・cleanup・前提の順を守れない (RunNeedsPlanError)
+    std::string ordered;
+    for (const TestRecord& test : bundle.tests) {
+        const Json *role = member(test, "role"), *needs = member(test, "requires");
+        if ((role != nullptr && *role != "test") || (needs != nullptr && !needs->empty()) ||
+            test.contains("cleanupOf"))
+            ordered += (ordered.empty() ? "" : ", ") + text_at(test, "id");
+    }
+    if (!ordered.empty())
+        return Unexpected(
+            failed("tests with requires / setup / cleanup declarations run through "
+                   "`tests exec-plan`, not `tests run`: " +
+                       ordered,
+                   1));
     return bundle;
 }
 

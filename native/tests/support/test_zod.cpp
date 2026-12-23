@@ -54,3 +54,98 @@ LAPILLI_TEST("CLI に出す文は最初の 1 件") {
     LAPILLI_CHECK_EQ(parsed.error().message, std::string("a.1.id: Required"));
     LAPILLI_CHECK_EQ(parsed.error().exit_code, 1);
 }
+
+// 正解は Node 版 (zod 3.25) の ZodError#message
+LAPILLI_TEST("error_message は問題の一覧を ZodError と同じ JSON にする") {
+    const auto schema =
+        zod::object({
+                        {"version", zod::union_({zod::literal(1), zod::literal(2)})},
+                        {"name", zod::string()->min(1)},
+                        {"kind", zod::enum_({"a", "b"})},
+                        {"count", zod::number()->int_()},
+                    })
+            ->strict();
+    const Json good = augur::js_parse(R"({"version":2,"name":"x","kind":"b","count":3})").value();
+    LAPILLI_CHECK(zod::safe_parse(*schema, &good).success());
+    const Json value = augur::js_parse(R"({"version":0,"name":"","kind":"x","extra":1})").value();
+    LAPILLI_CHECK_EQ(zod::error_message(zod::safe_parse(*schema, &value).issues),
+                     std::string(R"json([
+  {
+    "code": "invalid_union",
+    "unionErrors": [
+      {
+        "issues": [
+          {
+            "received": 0,
+            "code": "invalid_literal",
+            "expected": 1,
+            "path": [
+              "version"
+            ],
+            "message": "Invalid literal value, expected 1"
+          }
+        ],
+        "name": "ZodError"
+      },
+      {
+        "issues": [
+          {
+            "received": 0,
+            "code": "invalid_literal",
+            "expected": 2,
+            "path": [
+              "version"
+            ],
+            "message": "Invalid literal value, expected 2"
+          }
+        ],
+        "name": "ZodError"
+      }
+    ],
+    "path": [
+      "version"
+    ],
+    "message": "Invalid input"
+  },
+  {
+    "code": "too_small",
+    "minimum": 1,
+    "type": "string",
+    "inclusive": true,
+    "exact": false,
+    "message": "String must contain at least 1 character(s)",
+    "path": [
+      "name"
+    ]
+  },
+  {
+    "received": "x",
+    "code": "invalid_enum_value",
+    "options": [
+      "a",
+      "b"
+    ],
+    "path": [
+      "kind"
+    ],
+    "message": "Invalid enum value. Expected 'a' | 'b', received 'x'"
+  },
+  {
+    "code": "invalid_type",
+    "expected": "number",
+    "received": "undefined",
+    "path": [
+      "count"
+    ],
+    "message": "Required"
+  },
+  {
+    "code": "unrecognized_keys",
+    "keys": [
+      "extra"
+    ],
+    "path": [],
+    "message": "Unrecognized key(s) in object: 'extra'"
+  }
+])json"));
+}

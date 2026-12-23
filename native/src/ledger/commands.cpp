@@ -1,13 +1,22 @@
 #include "app/command.hpp"
 #include "contracts/summary.hpp"
+#include "ledger/execution.hpp"
 #include "ledger/fields.hpp"
 #include "ledger/operations.hpp"
+#include "model/records.hpp"
 #include "support/files.hpp"
 #include "support/ids.hpp"
+#include "support/js_parse.hpp"
 #include "support/js_text.hpp"
 
+#include "lapilli/text.hpp"
+
 #include <array>
+#include <cmath>
+#include <cstdlib>
+#include <functional>
 #include <initializer_list>
+#include <limits>
 
 namespace augur {
 
@@ -90,6 +99,8 @@ Expected<int> run(const Invocation& invocation, const Io& io) {
     const Args& args = invocation.args;
     RunInput input;
     AUGUR_TRY(input.bundle, args.require("--bundle"));
+    if (args.values("--bundle").size() > 1)
+        return Unexpected(usage("--bundle was given more than once"));
     input.repo_path = repo_argument(invocation, io);
     input.head = args.value("--head");
     input.bus = args.value("--bus");
@@ -114,6 +125,206 @@ Expected<int> run(const Invocation& invocation, const Io& io) {
     emit(invocation, io, record, text + "run: " + text_at(record, "runId") + "\n");
     if (status == "error") return 2;
     return input.for_revisor && status == "failed" ? 1 : 0;
+}
+
+// exec-plan・ingest・seal は誤りも機械が読める形で返す。呼び出すのは人ではなく Revisor なので、
+// --json があれば標準出力に { error: { code, message, details } } を出す。終了コードは、
+// 契約違反と頼み方の誤りが 1、思いがけない失敗 (internal) が 2
+Expected<int> reporting(const Invocation& invocation, const Io& io,
+                        const std::function<Contracted<int>()>& command) {
+    const auto code = command();
+    if (code) return code.value();
+    const ContractError& error = code.error();
+    if (invocation.args.has("--json")) {
+        Json body{{"code", error.code}, {"message", error.message}};
+        body["details"] = error.details;
+        Json reply = Json::object();
+        reply["error"] = std::move(body);
+        io.out(stringify(reply) + "\n");
+    }
+    io.err("error: " + error.code + ": " + error.message + "\n");
+    return error.exit_code();
+}
+
+BasicUnexpected<ContractError> usage_fault(std::string message) {
+    return contract_error("usage", std::move(message));
+}
+
+Contracted<std::string> required_flag(const Invocation& invocation, const std::string& name) {
+    auto value = invocation.args.value(name);
+    if (!value) return usage_fault(name + " is required");
+    return std::move(*value);
+}
+
+// label のファイルを JSON として読む
+Contracted<Json> input_file(const std::string& path, const std::string& label) {
+    auto raw = read_json(path);
+    if (!raw)
+        return usage_fault("cannot read " + label + " file " + path + ": " + raw.error().message);
+    return std::move(raw).value();
+}
+
+Contracted<Json> checked_file(const std::string& path, const std::string& label,
+                              const zod::Schema& schema) {
+    AUGUR_TRY(const Json raw, input_file(path, label));
+    zod::Result parsed = zod::safe_parse(schema, &raw);
+    if (!parsed.success())
+        return usage_fault(label + " file " + path +
+                           " is malformed: " + zod::error_message(parsed.issues));
+    return std::move(*parsed.data);
+}
+
+Contracted<Json> policy_file(const std::string& path) {
+    AUGUR_TRY(const Json raw, input_file(path, "policy"));
+    const Json* schema = member(raw, "schema");
+    if (schema != nullptr && schema->is_string() &&
+        text_at(raw, "schema").starts_with("revisor.test-policy/") &&
+        *schema != test_policy_schema_name)
+        return contract_error("schema_unsupported",
+                              "host policy schema " + text_at(raw, "schema") + " is not supported",
+                              {{"supported", Json::array({test_policy_schema_name})}});
+    zod::Result parsed = zod::safe_parse(*test_policy_schema(), &raw);
+    if (!parsed.success())
+        return usage_fault("policy file " + path +
+                           " is malformed: " + zod::error_message(parsed.issues));
+    return std::move(*parsed.data);
+}
+
+// base 側の台帳はゆるく読む。読めない行は、その 1 件が「変わった」と数えられるだけ
+Contracted<std::vector<Json>> json_lines(const std::string& path) {
+    const auto text = read_text(path);
+    if (!text) return usage_fault("cannot read base ledger " + path + ": " + text.error().message);
+    std::vector<Json> lines;
+    for (std::string& line : lapilli::text::split(text.value(), '\n')) {
+        if (line.ends_with('\r')) line.pop_back();
+        if (lapilli::text::js_trim(line).empty()) continue;
+        if (auto value = js_parse(line)) lines.push_back(std::move(*value));
+    }
+    return lines;
+}
+
+// 文字列の JSON 配列のファイル (--changed-anchors・--changed-paths)。旗が無ければ空
+Contracted<std::optional<std::vector<std::string>>> string_list(const Invocation& invocation,
+                                                                const std::string& flag) {
+    const auto path = invocation.args.value(flag);
+    if (!path) return std::optional<std::vector<std::string>>();
+    const std::string label = flag.substr(2);
+    AUGUR_TRY(const Json raw, input_file(*path, label));
+    if (!raw.is_array() ||
+        !std::all_of(raw.begin(), raw.end(), [](const Json& item) { return item.is_string(); }))
+        return usage_fault(label + " file " + *path +
+                           " is malformed: expected a JSON array of strings");
+    return std::optional(raw.get<std::vector<std::string>>());
+}
+
+// Number(text): JS が文字列を数にするときの読み方。読めなければ NaN
+double js_number(const std::string& text) {
+    const std::string value = lapilli::text::js_trim(text);
+    const auto nan = std::numeric_limits<double>::quiet_NaN();
+    if (value.empty()) return 0;
+    const auto digits_of = [&](std::size_t from, int base) {
+        double out = 0;
+        if (from == value.size()) return nan;
+        for (std::size_t at = from; at < value.size(); ++at) {
+            const char c = value[at];
+            const int digit = c >= '0' && c <= '9'   ? c - '0'
+                              : c >= 'a' && c <= 'f' ? c - 'a' + 10
+                              : c >= 'A' && c <= 'F' ? c - 'A' + 10
+                                                     : 99;
+            if (digit >= base) return nan;
+            out = out * base + digit;
+        }
+        return out;
+    };
+    if (value.size() > 1 && value[0] == '0') {
+        const char kind = value[1];
+        if (kind == 'x' || kind == 'X') return digits_of(2, 16);
+        if (kind == 'o' || kind == 'O') return digits_of(2, 8);
+        if (kind == 'b' || kind == 'B') return digits_of(2, 2);
+    }
+    std::size_t at = value[0] == '+' || value[0] == '-' ? 1 : 0;
+    if (value.substr(at) == "Infinity")
+        return value[0] == '-' ? -std::numeric_limits<double>::infinity()
+                               : std::numeric_limits<double>::infinity();
+    const auto digits = [&] {
+        const std::size_t start = at;
+        while (at < value.size() && value[at] >= '0' && value[at] <= '9') ++at;
+        return at - start;
+    };
+    std::size_t mantissa = digits();
+    if (at < value.size() && value[at] == '.') {
+        ++at;
+        mantissa += digits();
+    }
+    if (mantissa == 0) return nan;
+    if (at < value.size() && (value[at] == 'e' || value[at] == 'E')) {
+        ++at;
+        if (at < value.size() && (value[at] == '+' || value[at] == '-')) ++at;
+        if (digits() == 0) return nan;
+    }
+    return at == value.size() ? std::strtod(value.c_str(), nullptr) : nan;
+}
+
+Expected<int> exec_plan(const Invocation& invocation, const Io& io) {
+    AUGUR_TRY(
+        const AugurConfig config,
+        begin(invocation, io,
+              {"--repo", "--bundle", "--subject", "--policy", "--base-ledger", "--base-config",
+               "--changed-anchors", "--changed-paths", "--bus", "--plan-schema", "--json"}));
+    return reporting(invocation, io, [&]() -> Contracted<int> {
+        const Args& args = invocation.args;
+        ExecPlanInput input;
+        input.bundles = args.values("--bundle");
+        if (input.bundles.empty()) return usage_fault("--bundle is required");
+        AUGUR_TRY(const std::string subject, required_flag(invocation, "--subject"));
+        input.repo_path = repo_argument(invocation, io);
+        AUGUR_TRY(input.subject, checked_file(subject, "subject", *run_subject_schema()));
+        if (const auto path = args.value("--policy")) {
+            AUGUR_TRY(input.policy, policy_file(*path));
+        }
+        if (const auto path = args.value("--base-ledger")) {
+            AUGUR_TRY(input.base_ledger, json_lines(*path));
+        }
+        if (const auto path = args.value("--base-config")) {
+            AUGUR_TRY(input.base_config, input_file(*path, "base config"));
+        }
+        AUGUR_TRY(input.changed_anchors, string_list(invocation, "--changed-anchors"));
+        AUGUR_TRY(input.changed_paths, string_list(invocation, "--changed-paths"));
+        input.bus = args.value("--bus");
+        if (const auto schema = args.value("--plan-schema")) input.plan_schema = js_number(*schema);
+        AUGUR_TRY(const std::optional<ExecutionPlan> plan, operations::exec_plan(config, input));
+        if (!plan) {
+            io.out(stringify({{"empty", true}, {"message", "test bundle is empty"}}) + "\n");
+            return 3;
+        }
+        io.out(stringify(*plan, 2) + "\n");
+        return 0;
+    });
+}
+
+Expected<int> ingest(const Invocation& invocation, const Io& io) {
+    AUGUR_TRY([[maybe_unused]] const AugurConfig config,
+              begin(invocation, io, {"--plan", "--outcome", "--json"}));
+    return reporting(invocation, io, [&]() -> Contracted<int> {
+        AUGUR_TRY(const std::string plan, required_flag(invocation, "--plan"));
+        AUGUR_TRY(const std::string outcome, required_flag(invocation, "--outcome"));
+        AUGUR_TRY(const Json result, operations::ingest(plan, outcome));
+        io.out(stringify(result, 2) + "\n");
+        return 0;
+    });
+}
+
+Expected<int> seal(const Invocation& invocation, const Io& io) {
+    AUGUR_TRY(const AugurConfig config,
+              begin(invocation, io, {"--plan", "--outcomes", "--repo", "--json"}));
+    return reporting(invocation, io, [&]() -> Contracted<int> {
+        AUGUR_TRY(const std::string plan, required_flag(invocation, "--plan"));
+        AUGUR_TRY(const std::string outcomes, required_flag(invocation, "--outcomes"));
+        AUGUR_TRY(const RunRecord record,
+                  operations::seal(config, plan, outcomes, repo_argument(invocation, io)));
+        io.out(stringify(record, 2) + "\n");
+        return 0;
+    });
 }
 
 Expected<int> report(const Invocation& invocation, const Io& io) {
@@ -257,6 +468,9 @@ constexpr std::array commands{
     Command{"tests lint", lint},
     Command{"tests show", show},
     Command{"tests run", run},
+    Command{"tests exec-plan", exec_plan},
+    Command{"tests ingest", ingest},
+    Command{"tests seal", seal},
     Command{"tests report", report, reports_script_contracts},
     Command{"tests verdict", verdict},
     Command{"tests runs", runs},

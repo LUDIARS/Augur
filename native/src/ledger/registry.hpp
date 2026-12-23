@@ -16,6 +16,8 @@ using TestRecords = std::vector<TestRecord>;
 struct RegistryProblem {
     std::string message;
     std::vector<std::string> errors;
+    // false は、台帳のファイルそのものが読めなかった (Node 版ではただの Error)
+    bool validation = true;
 };
 template <class T>
 using RegistryExpected = BasicExpected<T, RegistryProblem>;
@@ -30,7 +32,9 @@ RegistryExpected<TestRecords> read_registry(const std::string& repo_path);
 Expected<TestRecords> load_registry(const std::string& repo_path);
 // 読んだうえで、番号・重複・ファイルの有無まで確かめる
 Expected<TestRecords> load_validated_registry(const std::string& repo_path);
-// 問題の一覧。空なら正しい
+// 同じ確かめ方で、誤りの一覧も返す
+RegistryExpected<TestRecords> read_validated_registry(const std::string& repo_path);
+// 問題の一覧。空なら正しい。実行宣言 (requires・cleanupOf など) のつじつまも見る
 std::vector<std::string> lint_registry(const std::string& repo_path);
 // lock を取り、読み、update が返したものを書く。update が失敗したら書かない
 Expected<Done> update_registry(const std::string& repo_path,

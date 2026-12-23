@@ -56,11 +56,26 @@ bool is_utc_datetime(const std::string& s) {
     return literal('Z') && at == s.size();
 }
 
-void invalid_type(Context& ctx, const std::string& expected, const Json* value) {
+// code_last: ZodEnum だけは expected・received の後に code を書く
+void invalid_type(Context& ctx, const std::string& expected, const Json* value,
+                  bool code_last = false) {
     const std::string received = parsed_type(value);
+    Json detail =
+        code_last ? Json{{"expected", expected}, {"received", received}, {"code", "invalid_type"}}
+                  : Json{{"code", "invalid_type"}, {"expected", expected}, {"received", received}};
     ctx.add(received == "undefined" ? std::string("Required")
-                                    : "Expected " + expected + ", received " + received);
+                                    : "Expected " + expected + ", received " + received,
+            std::move(detail));
     ctx.abort();
+}
+
+// too_small / too_big の項目。small なら minimum、そうでなければ maximum
+Json size_detail(bool small, double limit, const char* type, bool inclusive, bool exact = false) {
+    return {{"code", small ? "too_small" : "too_big"},
+            {small ? "minimum" : "maximum", limit},
+            {"type", type},
+            {"inclusive", inclusive},
+            {"exact", exact}};
 }
 
 class BooleanSchema : public Schema {
@@ -115,13 +130,14 @@ public:
     explicit EnumSchema(std::vector<std::string> values) : values_(std::move(values)) {}
     std::optional<Json> parse(const Json* value, Context& ctx) const override {
         if (!value || !value->is_string()) {
-            invalid_type(ctx, join_values(values_), value);
+            invalid_type(ctx, join_values(values_), value, true);
             return std::nullopt;
         }
         const std::string s = value->get<std::string>();
         for (const std::string& v : values_)
             if (v == s) return *value;
-        ctx.add("Invalid enum value. Expected " + join_values(values_) + ", received '" + s + "'");
+        ctx.add("Invalid enum value. Expected " + join_values(values_) + ", received '" + s + "'",
+                {{"received", s}, {"code", "invalid_enum_value"}, {"options", values_}});
         ctx.abort();
         return std::nullopt;
     }
@@ -143,12 +159,15 @@ public:
         const double n = static_cast<double>(value->size());
         // ZodArray: 長さの検査を先に、それから要素
         if (length_ && n != *length_) {
-            ctx.add("Array must contain exactly " + js_number(*length_) + " element(s)");
+            ctx.add("Array must contain exactly " + js_number(*length_) + " element(s)",
+                    size_detail(n < *length_, *length_, "array", true, true), true);
         }
         if (min_ && n < *min_)
-            ctx.add("Array must contain at least " + js_number(*min_) + " element(s)");
+            ctx.add("Array must contain at least " + js_number(*min_) + " element(s)",
+                    size_detail(true, *min_, "array", true), true);
         if (max_ && n > *max_)
-            ctx.add("Array must contain at most " + js_number(*max_) + " element(s)");
+            ctx.add("Array must contain at most " + js_number(*max_) + " element(s)",
+                    size_detail(false, *max_, "array", true), true);
         Json out = Json::array();
         for (std::size_t i = 0; i < value->size(); ++i) {
             ctx.push(Json(i));
@@ -169,7 +188,12 @@ public:
     explicit LiteralSchema(Json value) : value_(std::move(value)) {}
     std::optional<Json> parse(const Json* value, Context& ctx) const override {
         if (!value || *value != value_) {
-            ctx.add("Invalid literal value, expected " + lapilli::json::stringify(value_));
+            Json detail = Json::object();
+            if (value) detail["received"] = *value;
+            detail["code"] = "invalid_literal";
+            detail["expected"] = value_;
+            ctx.add("Invalid literal value, expected " + lapilli::json::stringify(value_),
+                    std::move(detail));
             ctx.abort();
             return std::nullopt;
         }
@@ -198,7 +222,8 @@ public:
         std::vector<std::string> names;
         for (const auto& option : options_) names.push_back(option.first);
         ctx.push(Json(key_));
-        ctx.add("Invalid discriminator value. Expected " + join_values(names));
+        ctx.add("Invalid discriminator value. Expected " + join_values(names),
+                {{"code", "invalid_union_discriminator"}, {"options", names}});
         ctx.pop();
         ctx.abort();
         return std::nullopt;
@@ -207,6 +232,35 @@ public:
 private:
     std::string key_;
     std::vector<std::pair<std::string, SchemaPtr>> options_;
+};
+
+class UnionSchema : public Schema {
+public:
+    explicit UnionSchema(std::vector<SchemaPtr> options) : options_(std::move(options)) {}
+    std::optional<Json> parse(const Json* value, Context& ctx) const override {
+        // ZodUnion: 問題の無い最初の選択肢、無ければ検査だけ落ちた (dirty) 最初の選択肢
+        std::optional<std::pair<Context, std::optional<Json>>> dirty;
+        Json errors = Json::array();
+        for (const SchemaPtr& option : options_) {
+            Context child(ctx.path());
+            auto out = option->parse(value, child);
+            if (child.issues().empty()) return out;
+            if (!child.aborted() && !dirty) dirty.emplace(child, out);
+            Json issues = Json::array();
+            for (const Issue& issue : child.issues()) issues.push_back(to_json(issue));
+            errors.push_back(Json{{"issues", std::move(issues)}, {"name", "ZodError"}});
+        }
+        if (dirty) {
+            ctx.append(dirty->first);
+            return dirty->second;
+        }
+        ctx.add("Invalid input", {{"code", "invalid_union"}, {"unionErrors", std::move(errors)}});
+        ctx.abort();
+        return std::nullopt;
+    }
+
+private:
+    std::vector<SchemaPtr> options_;
 };
 
 class SuperRefineSchema : public Schema {
@@ -292,26 +346,35 @@ std::shared_ptr<StringSchema> StringSchema::with(Check check) const {
     next->checks_.push_back(std::move(check));
     return next;
 }
-std::shared_ptr<StringSchema> StringSchema::trim() const { return with({Check::trim, 0, {}, {}}); }
+std::shared_ptr<StringSchema> StringSchema::trim() const {
+    return with({Check::trim, 0, {}, {}, {}});
+}
 std::shared_ptr<StringSchema> StringSchema::min(double n) const {
-    return with({Check::min, n, {}, {}});
+    return with({Check::min, n, {}, {}, {}});
 }
 std::shared_ptr<StringSchema> StringSchema::max(double n) const {
-    return with({Check::max, n, {}, {}});
+    return with({Check::max, n, {}, {}, {}});
 }
 std::shared_ptr<StringSchema> StringSchema::regex(std::function<bool(const std::string&)> test,
                                                   std::string message) const {
-    return with({Check::regex, 0, std::move(test), std::move(message)});
+    return pattern(std::move(test), std::move(message),
+                   {{"validation", "regex"}, {"code", "invalid_string"}});
+}
+std::shared_ptr<StringSchema> StringSchema::pattern(std::function<bool(const std::string&)> test,
+                                                    std::string message, Json detail) const {
+    return with({Check::regex, 0, std::move(test), std::move(message), std::move(detail)});
 }
 
 std::shared_ptr<StringSchema> StringSchema::starts_with(std::string prefix) const {
     std::string message = "Invalid input: must start with \"" + prefix + "\"";
-    return regex(
+    Json detail{{"code", "invalid_string"}, {"validation", {{"startsWith", prefix}}}};
+    return pattern(
         [prefix = std::move(prefix)](const std::string& s) { return s.starts_with(prefix); },
-        std::move(message));
+        std::move(message), std::move(detail));
 }
 std::shared_ptr<StringSchema> StringSchema::datetime() const {
-    return regex(is_utc_datetime, "Invalid datetime");
+    return pattern(is_utc_datetime, "Invalid datetime",
+                   {{"code", "invalid_string"}, {"validation", "datetime"}});
 }
 
 std::optional<Json> StringSchema::parse(const Json* value, Context& ctx) const {
@@ -325,16 +388,18 @@ std::optional<Json> StringSchema::parse(const Json* value, Context& ctx) const {
             case Check::trim: s = lapilli::text::js_trim(s); break;
             case Check::min:
                 if (static_cast<double>(js_length(s)) < check.value)
-                    ctx.add("String must contain at least " + js_number(check.value) +
-                            " character(s)");
+                    ctx.add(
+                        "String must contain at least " + js_number(check.value) + " character(s)",
+                        size_detail(true, check.value, "string", true), true);
                 break;
             case Check::max:
                 if (static_cast<double>(js_length(s)) > check.value)
-                    ctx.add("String must contain at most " + js_number(check.value) +
-                            " character(s)");
+                    ctx.add(
+                        "String must contain at most " + js_number(check.value) + " character(s)",
+                        size_detail(false, check.value, "string", true), true);
                 break;
             case Check::regex:
-                if (!check.test(s)) ctx.add(check.message);
+                if (!check.test(s)) ctx.add(check.message, check.detail, true);
                 break;
         }
     }
@@ -371,22 +436,28 @@ std::optional<Json> NumberSchema::parse(const Json* value, Context& ctx) const {
             case Check::integer:
                 // Number.isInteger
                 if (!std::isfinite(n) || std::trunc(n) != n)
-                    ctx.add("Expected integer, received float");
+                    ctx.add(
+                        "Expected integer, received float",
+                        {{"code", "invalid_type"}, {"expected", "integer"}, {"received", "float"}},
+                        true);
                 break;
             case Check::min:
                 if (check.inclusive ? n < check.value : n <= check.value)
                     ctx.add(std::string("Number must be ") +
-                            (check.inclusive ? "greater than or equal to " : "greater than ") +
-                            js_number(check.value));
+                                (check.inclusive ? "greater than or equal to " : "greater than ") +
+                                js_number(check.value),
+                            size_detail(true, check.value, "number", check.inclusive), true);
                 break;
             case Check::max:
                 if (check.inclusive ? n > check.value : n >= check.value)
                     ctx.add(std::string("Number must be ") +
-                            (check.inclusive ? "less than or equal to " : "less than ") +
-                            js_number(check.value));
+                                (check.inclusive ? "less than or equal to " : "less than ") +
+                                js_number(check.value),
+                            size_detail(false, check.value, "number", check.inclusive), true);
                 break;
             case Check::finite:
-                if (!std::isfinite(n)) ctx.add("Number must be finite");
+                if (!std::isfinite(n))
+                    ctx.add("Number must be finite", {{"code", "not_finite"}}, true);
                 break;
         }
     }
@@ -424,16 +495,21 @@ std::optional<Json> ObjectSchema::parse(const Json* value, Context& ctx) const {
     }
     if (unknown_ == Unknown::strip) return out;
     std::string keys;
+    Json unknown = Json::array();
     for (auto it = value->begin(); it != value->end(); ++it) {
         const bool known = std::any_of(shape_.begin(), shape_.end(),
                                        [&](const auto& item) { return item.first == it.key(); });
         if (known) continue;
         if (unknown_ == Unknown::passthrough)
             out[it.key()] = it.value();
-        else
+        else {
             keys += (keys.empty() ? "'" : ", '") + it.key() + "'";
+            unknown.push_back(it.key());
+        }
     }
-    if (!keys.empty()) ctx.add("Unrecognized key(s) in object: " + keys);
+    if (!keys.empty())
+        ctx.add("Unrecognized key(s) in object: " + keys,
+                {{"code", "unrecognized_keys"}, {"keys", std::move(unknown)}});
     return out;
 }
 
@@ -469,12 +545,29 @@ SchemaPtr default_(SchemaPtr inner, Json value) {
     return std::make_shared<DefaultSchema>(std::move(inner), std::move(value));
 }
 SchemaPtr literal(Json value) { return std::make_shared<LiteralSchema>(std::move(value)); }
+SchemaPtr union_(std::vector<SchemaPtr> options) {
+    return std::make_shared<UnionSchema>(std::move(options));
+}
 SchemaPtr discriminated_union(std::string key,
                               std::vector<std::pair<std::string, SchemaPtr>> options) {
     return std::make_shared<DiscriminatedUnionSchema>(std::move(key), std::move(options));
 }
 SchemaPtr optional(SchemaPtr inner) { return std::make_shared<OptionalSchema>(std::move(inner)); }
 SchemaPtr nullable(SchemaPtr inner) { return std::make_shared<NullableSchema>(std::move(inner)); }
+
+Json to_json(const Issue& issue) {
+    Json out = issue.detail;
+    if (issue.message_first) out["message"] = issue.message;
+    out["path"] = issue.path;
+    if (!issue.message_first) out["message"] = issue.message;
+    return out;
+}
+
+std::string error_message(const std::vector<Issue>& issues) {
+    Json list = Json::array();
+    for (const Issue& issue : issues) list.push_back(to_json(issue));
+    return stringify(list, 2);
+}
 
 Result safe_parse(const Schema& schema, const Json* value) {
     Context ctx;

@@ -2,6 +2,7 @@
 // 台帳と実行記録に対する操作 (src/operations/tests.ts)。CLI と MCP が同じ関数を呼ぶ。
 // repo_path は絶対パス。返す JSON は Node 版と同じ形。exit_code は CLI の終了コード
 #include "config/augur_config.hpp"
+#include "ledger/execution_plan.hpp"
 #include "ledger/registry.hpp"
 #include "ledger/report.hpp"
 #include "ledger/run.hpp"
@@ -28,6 +29,15 @@ Expected<zod::Json> catalog(const AugurConfig& config, const std::string& repo_p
 
 // input.bundle の書き方が誤りなら exit_code 1、対象が 0 件なら 3
 Expected<RunRecord> run(const AugurConfig& config, const RunInput& input);
+// Revisor が起動する実行計画 (spec/interface/execution-plan.md)。何も起動しない。
+// 選ばれたテストが 0 件なら空
+Contracted<std::optional<ExecutionPlan>> exec_plan(const AugurConfig& config,
+                                                   const ExecPlanInput& input);
+// 1 つのノードの結果を読む: { nodeId, results }。状態を持たない
+Contracted<zod::Json> ingest(const std::string& plan_path, const std::string& outcome_path);
+// 全ノードの結果から記録を確定して保存する。台帳は書き換えない
+Contracted<RunRecord> seal(const AugurConfig& config, const std::string& plan_path,
+                           const std::string& outcomes_directory, const std::string& repo_path);
 Expected<RunRecord> find_run(const AugurConfig& config, const std::string& run_id);
 Expected<std::vector<RunRecord>> list_runs(const AugurConfig& config, const RunQuery& query);
 Expected<Report> report(const AugurConfig& config, const std::string& run_id);

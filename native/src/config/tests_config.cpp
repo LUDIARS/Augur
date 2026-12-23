@@ -27,7 +27,7 @@ const zod::Schema& schema() {
         return SchemaPtr(
             object(
                 {
-                    {"version", default_(literal(1), 1)},
+                    {"version", default_(union_({literal(1), literal(2)}), 1)},
                     {"repository", string()->min(1)},
                     {"defaultBus", default_(string()->min(1), "local")},
                     {"buses", default_(record(bus_config_schema()), Json::object())},
@@ -114,6 +114,11 @@ Buses read_buses(const Json& value) {
     return out;
 }
 
+Json bus_json(const BusConfig& bus) {
+    if (bus.type == BusConfig::Type::local) return {{"type", "local"}, {"env", bus.env}};
+    return {{"type", "wrapper"}, {"command", bus.command}, {"env", bus.env}};
+}
+
 double TestsConfig::Quota::for_domain(const std::string& domain) const {
     if (const auto entry = domains.find(domain); entry != domains.end()) {
         if (entry->second.max) return *entry->second.max;
@@ -126,15 +131,20 @@ Expected<TestsConfig> load_tests_config(std::string_view repo_path) {
     const std::string path = resolve_path(resolve_path(repo_path), ".augur/tests.config.json");
     if (!file_exists(path)) return Unexpected(failed("test configuration not found: " + path));
     AUGUR_TRY(const Json raw, read_json(path));
+    return parse_tests_config(raw);
+}
+
+Expected<TestsConfig> parse_tests_config(const Json& raw) {
     AUGUR_TRY(const Json value, parse_with(schema(), raw));
 
     TestsConfig out;
+    out.version = value.at("version").get<int>();
     out.repository = value.at("repository").get<std::string>();
     out.default_bus = value.at("defaultBus").get<std::string>();
     out.buses = read_buses(value.at("buses"));
     for (const auto& [name, item] : value.at("runners").items())
         out.runners[name] = {maybe<std::vector<std::string>>(item, "command"),
-                             maybe<std::string>(item, "selectorFlag")};
+                             maybe<std::string>(item, "selectorFlag"), item};
     const Json& quota = value.at("quota");
     out.quota.fallback = quota.at("default").at("max").get<double>();
     for (const auto& [name, item] : quota.at("byPriority").items())

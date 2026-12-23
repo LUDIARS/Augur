@@ -10,7 +10,7 @@ node native/parity/run.mjs --record    # 記録を作り直す (Node 版を直�
 ```
 
 - 事例ごとに使い捨てのリポとデータの場所を作る (`lib/sandbox.mjs`)。Anatomia・Claude・vitest・Revisor は身代わり。
-- 毎回変わるもの (場所、今の時刻、実行と計画の番号、かかった時間) だけを `lib/normalize.mjs` が置き換える。
+- 毎回変わるもの (場所、今の時刻、実行・計画・実行計画の番号、かかった時間) だけを `lib/normalize.mjs` が置き換える。
 - C++ 版が Node 版に渡すと、必ず一致してしまう。そこで渡すことを止めて (`AUGUR_NO_HANDOVER`) 動かす。渡すこと自体を確かめる事例だけ
   `handover: true` を付ける。
 - 記録は手で直さない。

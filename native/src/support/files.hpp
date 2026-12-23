@@ -19,6 +19,8 @@ std::string resolve_path(std::string_view path); // base は作業フォルダ
 bool is_absolute_path(std::string_view path);
 
 bool file_exists(std::string_view path); // existsSync
+// readFileSync(path): 中身のバイト列そのまま
+Expected<std::string> read_bytes(std::string_view path);
 // readFileSync(path, 'utf8'): 壊れた UTF-8 は U+FFFD
 Expected<std::string> read_text(std::string_view path);
 Expected<Done> write_text(std::string_view path, std::string_view text);

@@ -122,6 +122,15 @@ std::string run_id(Millis at) {
     return "r-" + digits + "-" + hex(suffix.data(), suffix.size());
 }
 
+std::string execution_plan_id(Millis at) {
+    // toISOString から - と : と、小数点より後ろを落とす
+    std::string timestamp;
+    for (const char c : to_iso(at).substr(0, 19))
+        if (c != '-' && c != ':') timestamp += c;
+    const auto suffix = random_bytes<2>();
+    return "xp_" + timestamp + "_" + hex(suffix.data(), suffix.size());
+}
+
 std::string plan_id(Millis at) {
     constexpr std::string_view alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
     std::string out(26, '0');

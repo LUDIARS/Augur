@@ -8,6 +8,7 @@
 #include "lapilli/text.hpp"
 
 #include <algorithm>
+#include <array>
 #include <map>
 #include <utility>
 #include <vector>
@@ -25,7 +26,8 @@ const Json* test_of(const Report& report, const Json& result) {
 
 int rank(const Json& result) {
     const std::string& status = text_at(result, "status");
-    return status == "failed" ? 0 : status == "error" ? 1 : status == "passed" ? 2 : 3;
+    constexpr std::array order{"failed", "error", "not_run", "cancelled", "passed", "skipped"};
+    return static_cast<int>(std::find(order.begin(), order.end(), status) - order.begin());
 }
 
 // 業務ドメインごとに、落ちたものから並べる。複数のドメインに属すテストは、それぞれに出る
@@ -92,6 +94,7 @@ std::string contracts_text(const Json& contracts) {
 } // namespace
 
 const char* status_symbol(const std::string& status) {
+    if (status == "not_run" || status == "cancelled") return "·";
     return status == "passed" ? "✔" : status == "failed" ? "✘" : status == "skipped" ? "–" : "!";
 }
 

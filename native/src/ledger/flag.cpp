@@ -141,6 +141,10 @@ Json verification_body(const RunRecord& run, const std::optional<Json>& contract
 } // namespace
 
 Expected<Done> check_flaggable(const RunRecord& run) {
+    // 実行計画から封印した記録を外からの検証として使ってよいかは未決
+    // (spec/interface/execution-plan.md §11)
+    if (run.contains("plan"))
+        return Unexpected(failed("a run sealed from an execution plan cannot be flagged", 1));
     if (run.at("status") != "passed")
         return Unexpected(failed("run status must be passed before flagging", 1));
     const Json* verdict = member(run, "verdict");

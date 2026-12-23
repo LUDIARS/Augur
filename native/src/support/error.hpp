@@ -26,6 +26,8 @@ inline Error failed(std::string message, int exit_code = 2) {
 }
 inline Error usage(std::string message) { return {std::move(message), 1, {}}; }
 Error invalid(std::vector<zod::Issue> issues);
+// Node 版の Error#message。ZodError は問題の一覧の JSON、ほかは message のまま
+std::string node_message(const Error& error);
 
 template <class T>
 using Expected = BasicExpected<T, Error>;
@@ -33,11 +35,12 @@ using Unexpected = BasicUnexpected<Error>;
 struct Done {}; // 値の無い成功
 
 // 失敗をそのまま呼び出し元へ返す:  AUGUR_TRY(auto config, load_config(home));
+// 失敗の型は問わない (Error でも、契約の誤りでも)
 #define AUGUR_TRY_CONCAT2(a, b) a##b
 #define AUGUR_TRY_CONCAT(a, b) AUGUR_TRY_CONCAT2(a, b)
-#define AUGUR_TRY_IMPL(result, declaration, expression)                 \
-    auto result = (expression);                                         \
-    if (!result) return ::augur::Unexpected(std::move(result).error()); \
+#define AUGUR_TRY_IMPL(result, declaration, expression)           \
+    auto result = (expression);                                   \
+    if (!result) return ::augur::BasicUnexpected(result.error()); \
     declaration = std::move(result).value()
 #define AUGUR_TRY(declaration, expression) \
     AUGUR_TRY_IMPL(AUGUR_TRY_CONCAT(augur_try_, __LINE__), declaration, expression)
