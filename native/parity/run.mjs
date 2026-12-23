@@ -44,8 +44,8 @@ await Promise.all(Array.from({ length: options.jobs }, async () => {
   for (let item = queue.shift(); item !== undefined; item = queue.shift()) {
     const actual = await observe(item).catch((error) => ({ "case failed": error.message }));
     if (options.record) {
-      if ("case failed" in actual) throw new Error(`${item.unit}/${item.name}: ${actual["case failed"]}`);
       golden[item.unit][item.name] = actual;
+      if ("case failed" in actual) failures.push({ item, differences: [actual["case failed"]] });
       continue;
     }
     const expected = golden[item.unit][item.name];
@@ -62,8 +62,9 @@ if (options.record) {
     const known = cases.filter((item) => item.unit === unit && golden[unit][item.name] !== undefined);
     writeFileSync(goldenPath(unit), `${JSON.stringify(Object.fromEntries(known.map((item) => [item.name, golden[unit][item.name]])), null, 1)}\n`);
   }
-  process.stdout.write(`recorded ${selected.length} cases\n`);
-  process.exit(0);
+  for (const { item, differences } of failures) process.stdout.write(`cannot run ${item.unit}/${item.name}: ${differences[0]}\n`);
+  process.stdout.write(`recorded ${selected.length - failures.length}/${selected.length} cases\n`);
+  process.exit(failures.length === 0 ? 0 : 1);
 }
 
 for (const { item, differences } of failures.sort((a, b) => (a.item.name < b.item.name ? -1 : 1))) {
