@@ -32,13 +32,13 @@ inline BasicUnexpected<ContractError> contract_error(std::string code, std::stri
 // 契約の外で起きた失敗の読み替え。Node 版は投げられた Error の message をそのまま載せる
 template <class T>
 Contracted<T> or_internal(Expected<T> result) {
-    if (!result) return contract_error("internal", node_message(result.error()));
+    if (!result) return contract_error("internal", issue_list(result.error()));
     return std::move(result).value();
 }
 // 台帳と設定の誤りは呼び出し側が直すもの (exit 1) で、内部エラーではない (ledgerStep)
 template <class T>
 Contracted<T> or_ledger_fault(Expected<T> result) {
-    if (!result) return contract_error("ledger_invalid", node_message(result.error()));
+    if (!result) return contract_error("ledger_invalid", issue_list(result.error()));
     return std::move(result).value();
 }
 

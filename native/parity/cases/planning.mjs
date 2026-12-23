@@ -120,6 +120,8 @@ export default [
   plan("request without an objective", ["--request", "-"], { stdin: "{}" }),
   plan("request with a wrong type", ["--request", "-"], { stdin: JSON.stringify({ objective: { kind: "bug_fix", description: 3 } }) }),
   plan("request file missing", ["--request", "missing.json"]),
+  plan("request with an empty name", ["--request", ""]),
+  plan("into an empty name", ["--kind", "refactor", "--no-git", "--out", "", "x"]),
   plan("request that is a folder", ["--request", "src"]),
   plan("request that is null", ["--request", "-"], { stdin: "null" }),
   request("with budgets, exemptions and measurements", budgets),

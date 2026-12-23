@@ -162,7 +162,7 @@ zod::SchemaPtr test_record_schema() {
         return super_refine(record, [](const Json& value, Context& ctx) {
             if (value.at("runner") != "command" || value.contains("command")) return;
             ctx.push("command");
-            ctx.add("is required when runner is command");
+            ctx.add_located("is required when runner is command");
             ctx.pop();
         });
     }();

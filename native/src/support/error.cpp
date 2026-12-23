@@ -19,10 +19,6 @@ Error invalid(std::vector<zod::Issue> issues) {
     return error;
 }
 
-std::string node_message(const Error& error) {
-    return error.issues.empty() ? error.message : zod::error_message(error.issues);
-}
-
 Expected<zod::Json> parse_with(const zod::Schema& schema, const zod::Json& value) {
     zod::Result result = zod::safe_parse(schema, &value);
     if (!result.success()) return Unexpected(invalid(std::move(result.issues)));

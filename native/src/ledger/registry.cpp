@@ -103,7 +103,7 @@ std::vector<std::string> execution_declaration_errors(const std::string& repo_pa
     if (!declaring.empty()) {
         const auto config = load_tests_config(repo_path);
         if (!config)
-            errors.push_back(node_message(config.error()));
+            errors.push_back(issue_list(config.error()));
         else if (config->version < 2)
             for (const Json* record : declaring)
                 errors.push_back(text_at(*record, "id") +

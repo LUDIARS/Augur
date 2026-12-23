@@ -210,6 +210,16 @@
   "stdout": "",
   "stderr": "warning: could not read missing.json; planning without it: ENOENT: no such file or directory, open 'missing.json'\nerror: could not read a request from missing.json\n"
  },
+ "plan request with an empty name": {
+  "exit": "1",
+  "stdout": "",
+  "stderr": "warning: could not read ; planning without it: ENOENT: no such file or directory, open ''\nerror: could not read a request from \n"
+ },
+ "plan into an empty name": {
+  "exit": "2",
+  "stdout": "",
+  "stderr": "error: ENOENT: no such file or directory, open ''\n"
+ },
  "plan request that is a folder": {
   "exit": "1",
   "stdout": "",

@@ -33,11 +33,7 @@ const zod::Schema& mapping_schema() {
     using namespace zod;
     static const SchemaPtr instance =
         object({
-                   {"baseUrl", string()->regex(
-                                   [](const std::string& text) {
-                                       return lapilli::url::parse(text).has_value();
-                                   },
-                                   "Invalid url")},
+                   {"baseUrl", string()->url()},
                    {"projectId", string()->min(1)},
                    {"sourceProjectKey", string()->min(1)},
                    {"scenarios", record(object({{"scenarioId", string()->min(1)},
@@ -48,50 +44,6 @@ const zod::Schema& mapping_schema() {
     return *instance;
 }
 
-// ZodError#message。この schema で出る問題だけを、zod と同じ項目の並びに戻す
-std::string zod_error_message(const std::vector<zod::Issue>& issues) {
-    constexpr std::string_view unknown = "Unrecognized key(s) in object: '", between = "', '";
-    Json out = Json::array();
-    for (const zod::Issue& issue : issues) {
-        const std::string& message = issue.message;
-        const Json path(issue.path);
-        if (message == "Invalid url") {
-            out.push_back({{"validation", "url"},
-                           {"code", "invalid_string"},
-                           {"message", message},
-                           {"path", path}});
-        } else if (message.starts_with("String must contain")) {
-            out.push_back({{"code", "too_small"},
-                           {"minimum", 1},
-                           {"type", "string"},
-                           {"inclusive", true},
-                           {"exact", false},
-                           {"message", message},
-                           {"path", path}});
-        } else if (message.starts_with(unknown)) {
-            const std::string names =
-                message.substr(unknown.size(), message.size() - unknown.size() - 1);
-            out.push_back({{"code", "unrecognized_keys"},
-                           {"keys", lapilli::text::js_split(names, between)},
-                           {"path", path},
-                           {"message", message}});
-        } else {
-            //"Expected <型>, received <型>" か "Required"
-            const bool container = path.empty() || path.back() == "scenarios" ||
-                                   (path.size() == 2 && path.front() == "scenarios");
-            const std::size_t comma = message.find(", received ");
-            const std::string received =
-                comma == std::string::npos ? "undefined" : message.substr(comma + 11);
-            out.push_back({{"code", "invalid_type"},
-                           {"expected", container ? "object" : "string"},
-                           {"received", received},
-                           {"path", path},
-                           {"message", message}});
-        }
-    }
-    return stringify(out, 2);
-}
-
 Expected<Json> load_mapping(const std::string& repo_path) {
     const std::string path = resolve_path(repo_path, ".augur/praeforma.json");
     if (!file_exists(path))
@@ -100,7 +52,7 @@ Expected<Json> load_mapping(const std::string& repo_path) {
     const auto raw = read_json(path);
     if (!raw) return Unexpected(failed(prefix + raw.error().message));
     auto mapping = parse_with(mapping_schema(), raw.value());
-    if (!mapping) return Unexpected(failed(prefix + zod_error_message(mapping.error().issues)));
+    if (!mapping) return Unexpected(failed(prefix + zod::error_message(mapping.error().issues)));
     return std::move(mapping).value();
 }
 

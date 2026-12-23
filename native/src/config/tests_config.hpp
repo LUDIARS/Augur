@@ -31,7 +31,7 @@ struct TestsConfig {
     std::string repository;
     std::string default_bus;
     Buses buses;
-    std::map<std::string, RunnerConfig> runners;
+    lapilli::OrderedMap<std::string, RunnerConfig> runners; // 設定に書いた順
     struct Quota {
         struct Domain {
             std::optional<double> max;

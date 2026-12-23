@@ -5,6 +5,7 @@
 #include "contracts/summary.hpp"
 #include "support/collate.hpp"
 #include "support/files.hpp"
+#include "support/js_text.hpp"
 
 #include "lapilli/json.hpp"
 #include "lapilli/text.hpp"
@@ -98,7 +99,7 @@ Expected<std::vector<std::string>> project_folders(const Options& options, const
 }
 
 std::string text_of(const Json& value) { return value.get<std::string>(); }
-std::string number_of(const Json& value) { return lapilli::json::stringify(value); }
+std::string number_of(const Json& value) { return stringify(value); }
 
 std::string project_text(const Json& result, const Options& options) {
     std::string out =
@@ -167,11 +168,10 @@ Expected<int> run_inject_command(const Invocation& invocation, const Io& io) {
     if (!options->json) {
         for (const Json& result : results) io.out(project_text(result, *options));
     } else if (options->fleet) {
-        io.out(lapilli::json::stringify(results, 2) + "\n");
+        io.out(stringify(results, 2) + "\n");
     } else {
         // 失敗したときの "undefined" も Node 版の出力 (console.log(undefined))
-        io.out((results.empty() ? "undefined" : lapilli::json::stringify(results.front(), 2)) +
-               "\n");
+        io.out((results.empty() ? "undefined" : stringify(results.front(), 2)) + "\n");
     }
     if (any_failed) return 1;
     return options->action == InjectAction::check && options->strict &&

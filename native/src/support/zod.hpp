@@ -1,8 +1,8 @@
 #pragma once
 // zod v3 のうち、Augur の schema が使う部分の写し。Praeforma native (src/pf/zod, 55479bb)
 // から持ってきて、 passthrough・startsWith・datetime を足し、使わない部分
-// (tuple・nullable・partial 系・flatten) を外した。 検査の順、既定の文言、safeParse の出力
-// (キーは定義の順)、問題の 1 件ずつの形 (ZodIssue) を zod と同じにする。
+// (tuple・union・nullable・partial 系・flatten) を外した。 検査の順、既定の文言、safeParse の出力
+// (キーは定義の順) を zod と同じにする。
 //   値が無い (undefined) は nullptr で表す
 #include "lapilli/json.hpp"
 
@@ -20,14 +20,13 @@ using lapilli::Json;
 struct Issue {
     std::vector<Json> path; // キーは文字列、配列の位置は数
     std::string message;
-    // ZodIssue の残りの項目 (code、expected など)。zod が作る順
-    Json detail = {{"code", "custom"}};
-    // zod は項目を足した順に書き出す。message が path より先に来る種類がある
+    // code・expected など、path と message 以外の欄。並びは zod と同じ
+    Json fields = {{"code", "custom"}};
+    // ZodError#message での message の位置。値の検査 (min など) と refine は path
+    // の前、型の問題は後ろ
     bool message_first = true;
 };
-// ZodIssue と同じ形の JSON
-Json to_json(const Issue& issue);
-// ZodError#message: 問題の一覧を 2 字下げの JSON にしたもの
+// ZodError#message (問題の一覧を 2 字下げの JSON にしたもの)
 std::string error_message(const std::vector<Issue>& issues);
 
 class Context {
@@ -35,10 +34,13 @@ public:
     Context() = default;
     // 同じ位置から始める検査 (superRefine)
     explicit Context(std::vector<Json> path) : path_(std::move(path)) {}
-    // superRefine の addIssue({ code: custom, message })
-    void add(std::string message) { issues_.push_back({path_, std::move(message)}); }
-    void add(std::string message, Json detail, bool message_first = false) {
-        issues_.push_back({path_, std::move(message), std::move(detail), message_first});
+    // 値の検査で落ちた。fields を省けば refine・superRefine の問題 (custom)
+    void add(std::string message, Json fields = {{"code", "custom"}}) {
+        issues_.push_back({path_, std::move(message), std::move(fields), true});
+    }
+    // 型の問題と、path を渡した addIssue
+    void add_located(std::string message, Json fields = {{"code", "custom"}}) {
+        issues_.push_back({path_, std::move(message), std::move(fields), false});
     }
     // zod の INVALID (aborted)。dirty (検査だけ落ちた) と分ける。入れ物は中身が aborted なら
     // aborted
@@ -79,20 +81,18 @@ public:
     std::shared_ptr<StringSchema> starts_with(std::string prefix) const;
     // z.string().datetime(): Z で終わる ISO 8601 だけ (offset・local は許さない)
     std::shared_ptr<StringSchema> datetime() const;
+    std::shared_ptr<StringSchema> url() const;
     std::shared_ptr<StringSchema> regex(std::function<bool(const std::string&)> test,
                                         std::string message = "Invalid") const;
-    // regex と同じ検査で、ZodIssue の項目だけが違うもの (startsWith・datetime)
-    std::shared_ptr<StringSchema> pattern(std::function<bool(const std::string&)> test,
-                                          std::string message, Json detail) const;
     std::optional<Json> parse(const Json* value, Context& ctx) const override;
 
 private:
     struct Check {
-        enum Kind { trim, min, max, regex } kind;
+        enum Kind { trim, min, max, test } kind;
         double value = 0;
-        std::function<bool(const std::string&)> test;
+        std::function<bool(const std::string&)> test_value;
         std::string message;
-        Json detail; // regex の ZodIssue の項目
+        Json fields; // 落ちたときの Issue::fields
     };
     std::vector<Check> checks_;
     std::shared_ptr<StringSchema> with(Check check) const;
@@ -155,13 +155,13 @@ SchemaPtr union_(std::vector<SchemaPtr> options);
 SchemaPtr discriminated_union(std::string key,
                               std::vector<std::pair<std::string, SchemaPtr>> options);
 //.superRefine(fn): 中身が aborted でなければ (dirty でも) fn を呼ぶ。fn は ctx に問題を足す (ctx
-//の位置は中身と同じ)
+// の位置は中身と同じ)
 SchemaPtr super_refine(SchemaPtr inner, std::function<void(const Json& value, Context& ctx)> fn);
 //.refine(test, { message }): superRefine と同じ時に test を呼び、偽なら message (custom
-//の問題。aborted にはしない)
+// の問題。aborted にはしない)
 SchemaPtr refine(SchemaPtr inner, std::function<bool(const Json& value)> test, std::string message);
 //.default(v): 値が無い (undefined) ときは v を中身で検査する。optional(...) で包むと (partial)
-//無いときは無いまま
+// 無いときは無いまま
 SchemaPtr default_(SchemaPtr inner, Json value);
 SchemaPtr optional(SchemaPtr inner);
 SchemaPtr nullable(SchemaPtr inner);

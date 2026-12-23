@@ -26,8 +26,6 @@ inline Error failed(std::string message, int exit_code = 2) {
 }
 inline Error usage(std::string message) { return {std::move(message), 1, {}}; }
 Error invalid(std::vector<zod::Issue> issues);
-// Node 版の Error#message。ZodError は問題の一覧の JSON、ほかは message のまま
-std::string node_message(const Error& error);
 
 template <class T>
 using Expected = BasicExpected<T, Error>;
@@ -44,6 +42,19 @@ struct Done {}; // 値の無い成功
     declaration = std::move(result).value()
 #define AUGUR_TRY(declaration, expression) \
     AUGUR_TRY_IMPL(AUGUR_TRY_CONCAT(augur_try_, __LINE__), declaration, expression)
+
+// 検査で落ちたときの文を、最初の 1 件 ("項目: 理由") ではなく ZodError#message にしたもの。
+// Node 版が Error#message をそのまま使う所のため
+inline std::string issue_list(const Error& error) {
+    return error.issues.empty() ? error.message : zod::error_message(error.issues);
+}
+template <class T>
+Expected<T> with_issue_list(Expected<T> result) {
+    if (result) return result;
+    Error error = result.error();
+    error.message = issue_list(error);
+    return Unexpected(std::move(error));
+}
 
 // schema を通す。落ちたら invalid
 Expected<zod::Json> parse_with(const zod::Schema& schema, const zod::Json& value);

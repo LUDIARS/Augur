@@ -2,6 +2,7 @@
 #include "app/command.hpp"
 #include "config/augur_config.hpp"
 #include "support/files.hpp"
+#include "support/js_text.hpp"
 
 #include "lapilli/text.hpp"
 
@@ -22,7 +23,9 @@
 namespace {
 
 void write_all(std::FILE* stream, std::string_view text) {
-    std::fwrite(text.data(), 1, text.size(), stream);
+    // Node の書き出しと同じく、対にならないサロゲートはここで U+FFFD になる
+    const std::string bytes = augur::to_well_formed(std::string(text));
+    std::fwrite(bytes.data(), 1, bytes.size(), stream);
     std::fflush(stream);
 }
 

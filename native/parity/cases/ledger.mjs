@@ -337,6 +337,7 @@ const badDeclarations = () => [
   command("retired", NOOP, { status: "retired", retiredAt: "2026-01-01T00:00:00.000Z", retiredReason: "old" }),
   ...cyclic(),
 ];
+export const ported = true; // every case below matches in the C++ edition; CI checks it
 
 export default [
   verb("list json", ["list", "--json"], { setup: mixed }),

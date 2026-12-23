@@ -156,8 +156,8 @@ std::string declaration_of(const Json& record, const std::string& bus) {
 }
 
 Json runner_value(const TestsConfig& config, const std::string& runner) {
-    const auto found = config.runners.find(runner);
-    return found == config.runners.end() ? Json::object() : found->second.value;
+    const RunnerConfig* found = config.runners.get(runner);
+    return found == nullptr ? Json::object() : found->value;
 }
 
 Json bus_value(const TestsConfig& config, const std::string& bus) {
@@ -706,12 +706,10 @@ Contracted<std::optional<ExecutionPlan>> build_execution_plan(const ExecPlanInpu
         const std::string role = role_of(first), runner = text_at(first, "runner"),
                           bus_name = bus_of(first);
         const BusConfig& bus = buses.at(bus_name);
-        const auto configured = tests.runners.find(runner);
         TestRecords members;
         for (const Json* record : group) members.push_back(*record);
-        for (const RunnerCall& call :
-             build_calls(runner, members,
-                         configured == tests.runners.end() ? RunnerConfig{} : configured->second)) {
+        for (const RunnerCall& call : build_calls(
+                 runner, members, tests.runners.get_copy(runner).value_or(RunnerConfig{}))) {
             Draft draft;
             for (const TestRecord& test : call.tests)
                 draft.records.push_back(by_id.at(text_at(test, "id")));

@@ -83,7 +83,7 @@ zod::SchemaPtr focused_testing() {
                                 if (seen.insert(key).second) continue;
                                 ctx.push(index);
                                 ctx.push("domain");
-                                ctx.add("duplicate focused domain \"" + key + "\"");
+                                ctx.add_located("duplicate focused domain \"" + key + "\"");
                                 ctx.pop();
                                 ctx.pop();
                             }
@@ -108,7 +108,7 @@ zod::SchemaPtr anatomia_domains() {
             if (seen.insert(layer + ":" + domain_name).second) continue;
             ctx.push(index);
             ctx.push("name");
-            ctx.add("duplicate Anatomia domain \"" + domain_name + "\" in layer " + layer);
+            ctx.add_located("duplicate Anatomia domain \"" + domain_name + "\" in layer " + layer);
             ctx.pop();
             ctx.pop();
         }
