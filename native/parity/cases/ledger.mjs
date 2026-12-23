@@ -190,27 +190,6 @@ function scriptContracts(box) {
   box.write("repo/augur.contracts.json", { version: 1, contracts: [{ id: "C-1", criterion: "C-1 area: 負の大きさは無い", symbol: "area", file: "src/area.ts", module: "contracts/area.contract.ts" }] });
 }
 
-/** Seeds runs.sqlite with stored runs. */
-function seed(box, runs) {
-  const database = new DatabaseSync(join(box.data, "runs.sqlite"));
-  database.exec("CREATE TABLE runs (run_id TEXT PRIMARY KEY, repository TEXT NOT NULL, started_at TEXT NOT NULL, data TEXT NOT NULL)");
-  for (const run of runs) database.prepare("INSERT INTO runs VALUES (?, ?, ?, ?)").run(run.runId, run.repository, run.startedAt, JSON.stringify(run));
-  database.close();
-}
-const stored = (name, argv, runs) => verb(name, argv, { setup: (box) => { box.repository(); seed(box, runs(box)); } });
-const seededRun = (box, overrides = {}) => ({
-  runId: "r-1", repository: "Example/Repo", repoPath: box.repo, headSha: "abc", branch: null,
-  bundle: { kind: "all", selector: null, testIds: [PASSING, "t-gone"], reason: { [PASSING]: "all", "t-gone": "all" } },
-  bus: "local", startedAt: "2026-01-05T00:00:00.000Z", finishedAt: "2026-01-05T00:00:01.000Z", durationMs: 1000,
-  results: [{ testId: PASSING, status: "passed", durationMs: 1.5 }, { testId: "t-gone", status: "skipped", durationMs: 0 }],
-  summary: { total: 2, passed: 1, failed: 0, skipped: 1, error: 0 }, status: "passed", ...overrides,
-});
-const seededRuns = (box) => [
-  seededRun(box),
-  seededRun(box, { runId: "r-2", headSha: "def", status: "failed", startedAt: "2026-01-06T00:00:00.000Z" }),
-  seededRun(box, { runId: "r-3", repository: "Example/Other", startedAt: "2026-01-06T00:00:00.000Z" }),
-];
-
 // ---- Contracts on C++ functions, observed while the stored run r-1 was running.
 const cppContract = (id, symbol, extra = {}) => ({ id, criterion: `${symbol} を守る`, symbol, file: "src/shape.cpp", module: "contracts/shape.hpp", ...extra });
 const cppManifest = (contracts, extra = {}) => ({ version: 1, contractsDir: "contracts", importFrom: "augur/contract_runtime.hpp", runtimeFile: "include/augur/contract_runtime.hpp", contracts, ...extra });
@@ -301,6 +280,27 @@ function observedByTests(box) {
     "",
   ].join("\n"));
 }
+
+/** Seeds runs.sqlite with stored runs. */
+function seed(box, runs) {
+  const database = new DatabaseSync(join(box.data, "runs.sqlite"));
+  database.exec("CREATE TABLE runs (run_id TEXT PRIMARY KEY, repository TEXT NOT NULL, started_at TEXT NOT NULL, data TEXT NOT NULL)");
+  for (const run of runs) database.prepare("INSERT INTO runs VALUES (?, ?, ?, ?)").run(run.runId, run.repository, run.startedAt, JSON.stringify(run));
+  database.close();
+}
+const stored = (name, argv, runs) => verb(name, argv, { setup: (box) => { box.repository(); seed(box, runs(box)); } });
+const seededRun = (box, overrides = {}) => ({
+  runId: "r-1", repository: "Example/Repo", repoPath: box.repo, headSha: "abc", branch: null,
+  bundle: { kind: "all", selector: null, testIds: [PASSING, "t-gone"], reason: { [PASSING]: "all", "t-gone": "all" } },
+  bus: "local", startedAt: "2026-01-05T00:00:00.000Z", finishedAt: "2026-01-05T00:00:01.000Z", durationMs: 1000,
+  results: [{ testId: PASSING, status: "passed", durationMs: 1.5 }, { testId: "t-gone", status: "skipped", durationMs: 0 }],
+  summary: { total: 2, passed: 1, failed: 0, skipped: 1, error: 0 }, status: "passed", ...overrides,
+});
+const seededRuns = (box) => [
+  seededRun(box),
+  seededRun(box, { runId: "r-2", headSha: "def", status: "failed", startedAt: "2026-01-06T00:00:00.000Z" }),
+  seededRun(box, { runId: "r-3", repository: "Example/Other", startedAt: "2026-01-06T00:00:00.000Z" }),
+];
 
 export default [
   verb("list json", ["list", "--json"], { setup: mixed }),
