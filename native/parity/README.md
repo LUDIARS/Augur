@@ -14,6 +14,7 @@ node native/parity/run.mjs --record    # 記録を作り直す (Node 版を直�
 - C++ 版が Node 版に渡すと、必ず一致してしまう。そこで渡すことを止めて (`AUGUR_NO_HANDOVER`) 動かす。渡すこと自体を確かめる事例だけ
   `handover: true` を付ける。
 - 記録は手で直さない。
+- 部の事例が全部一致したら、その `cases/<部>.mjs` に `export const ported = true;` を書く。CI は `--ported` で、書いてある部だけを確かめる。
 
 ## 許す違い
 

@@ -1,0 +1,63 @@
+# The C++ edition (native/): build, unit tests, and comparison with the recorded Node output.
+name: native
+
+on:
+  push:
+    branches: [main]
+    paths: &native ["native/**", "bin/**", "templates/**", "lib/lapilli", ".github/workflows/native.yml"]
+  pull_request:
+    paths: *native
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [verify, asan-ubsan]
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang-18 libclang-rt-18-dev libssl-dev ninja-build
+      - run: cmake --preset ${{ matrix.preset }}
+      - run: cmake --build --preset ${{ matrix.preset }} --parallel 4
+      - run: ctest --preset ${{ matrix.preset }}
+      - name: Compare with the Node edition's recorded output
+        run: node parity/run.mjs --native build/${{ matrix.preset }}/src/app/augur --ported
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: cmd
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+      # clang-cl uses the MSVC headers and linker, so the build runs in a developer prompt.
+      - name: Build and test
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          if errorlevel 1 exit /b 1
+          cmake --preset verify || exit /b 1
+          cmake --build --preset verify --parallel 4 || exit /b 1
+          ctest --preset verify || exit /b 1
