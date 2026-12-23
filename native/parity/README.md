@@ -24,3 +24,4 @@ node native/parity/run.mjs --record    # 記録を作り直す (Node 版を直�
 |---|---|
 | Node 版が SQLite を開くたびに標準エラーへ出す `ExperimentalWarning` が無い | `node:sqlite` の知らせで、C++ 版には出すものが無い。`normalize.mjs` が消す |
 | 子プロセスの出力の、塊の境目にかかった文字が化けない | Node 版は塊ごとに文字へ直すので、運が悪いと U+FFFD になる |
+| 標準入力を最後まで読むテストのコマンドが、時間切れにならずに終わる | Node 版は子の標準入力を開いたままにする。C++ 版は空の標準入力を渡す |
