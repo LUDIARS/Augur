@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "importFrom": "augur/contract_runtime.hpp",
+  "runtimeFile": "include/augur/contract_runtime.hpp",
+  "contracts": [
+    { "id": "C-AREA", "criterion": "C-AREA area", "symbol": "geo::area", "file": "src/geo/shape.cpp", "module": "contracts/shape.contract.hpp" }
+  ]
+}
