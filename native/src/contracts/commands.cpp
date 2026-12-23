@@ -6,6 +6,8 @@
 #include "contracts/summary.hpp"
 #include "support/js_text.hpp"
 
+#include "lapilli/json.hpp"
+
 #include <array>
 
 namespace augur {
@@ -102,8 +104,8 @@ Expected<int> report(const Invocation& invocation, const Io& io) {
         out.update(summary);
         io.out(stringify(out, 2) + "\n");
     } else {
-        io.out(to_well_formed(markdown ? contracts::format_contracts_markdown(summary)
-                                       : contracts::format_contracts_text(summary)));
+        io.out(markdown ? contracts::format_contracts_markdown(summary)
+                        : contracts::format_contracts_text(summary));
     }
     return 0;
 }

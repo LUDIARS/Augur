@@ -117,7 +117,7 @@ std::string format_contracts_markdown(const Json& summary) {
         out += "| " + text_of(entry.at("state")) + " | `" + text_of(entry.at("id")) + "` | `" +
                text_of(entry.at("symbol")) + "` | " + number_of(entry.at("calls")) + " | " +
                number_of(entry.at("violationTotal")) + " | " + escape_cell(detail(entry)) + " |\n";
-    return out + "\n" + contract_summary_line(summary) + "\n";
+    return to_well_formed(out + "\n" + contract_summary_line(summary) + "\n");
 }
 
 Expected<Json> to_acceptance_report(const Json& summary) {
