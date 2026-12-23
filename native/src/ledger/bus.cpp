@@ -1,6 +1,7 @@
 #include "ledger/bus.hpp"
 
 #include "support/files.hpp"
+#include "support/js_text.hpp"
 
 #include "lapilli/budget.hpp"
 #include "lapilli/text.hpp"
@@ -111,6 +112,7 @@ Expected<BusOutput> run_on_bus(const BusConfig& bus, const BusInput& input) {
                     : expand_wrapper(bus.command, input.argv, input.cwd);
     if (spec.argv.empty() || spec.argv[0].empty())
         return Unexpected(failed("bus argv must not be empty"));
+    for (std::string& part : spec.argv) part = to_well_formed(std::move(part));
     spec.cwd = to_path(input.cwd);
     spec.env_mode = process::EnvMode::replace;
     spec.env = input.env;

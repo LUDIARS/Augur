@@ -237,14 +237,17 @@ bool same_test_file(const std::string& reported, const std::string& registered, 
 }
 
 Expected<Json> parse_vitest_report(const std::string& out) {
-    if (auto whole = js_parse(out); is_report(whole)) return std::move(*whole);
+    // 失敗の文は、絵文字の途中で切れていることがある
+    constexpr auto keep = LoneSurrogates::keep;
+    if (auto whole = js_parse(out, nullptr, keep); is_report(whole)) return std::move(*whole);
     bool saw_object = false;
     for (std::size_t start = out.find('{'); start != std::string::npos;
          start = out.find('{', start + 1)) {
         const std::size_t end = matching_brace(out, start);
         if (end == std::string::npos) continue;
         saw_object = true;
-        if (auto value = js_parse(std::string_view(out).substr(start, end + 1 - start));
+        if (auto value =
+                js_parse(std::string_view(out).substr(start, end + 1 - start), nullptr, keep);
             is_report(value))
             return std::move(*value);
     }
