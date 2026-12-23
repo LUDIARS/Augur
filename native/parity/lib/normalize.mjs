@@ -7,7 +7,9 @@ import { DatabaseSync } from "node:sqlite";
 
 export function normalizer(sandbox, mask = []) {
   return (text) => {
-    let out = text.replaceAll(sandbox.root, "<ROOT>");
+    let out = text;
+    // A Windows path inside JSON (inside JSON) has its backslashes doubled each time.
+    for (let root = sandbox.root, depth = 0; depth < 4; depth += 1, root = root.replaceAll("\\", "\\\\")) out = out.replaceAll(root, "<ROOT>");
     out = out.replace(/\br-\d{17}-[0-9a-f]{8}\b/g, "<RUN>");
     out = out.replace(/\bplan_[0-9A-HJKMNP-TV-Z]{26}\b/g, "<PLAN>");
     // Fixture times are whole seconds before 2026-02; the clock is always later than that.

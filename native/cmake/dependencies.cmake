@@ -13,6 +13,10 @@ if(NOT EXISTS "${augur_lapilli}/native/include/lapilli/one_shot.hpp" OR NOT EXIS
 endif()
 
 find_package(Threads REQUIRED)
+if(WIN32)
+  # OpenSSL の DLL は OS に無いので、実行ファイルに含める (無い機械や PATH でも動くように)
+  set(OPENSSL_USE_STATIC_LIBS ON)
+endif()
 find_package(OpenSSL 3 REQUIRED)
 # OpenSSL 4 marks some EVP calls deprecated; the replacements do not exist in 3.0.
 set_property(TARGET OpenSSL::Crypto APPEND PROPERTY INTERFACE_COMPILE_DEFINITIONS OPENSSL_SUPPRESS_DEPRECATED)
