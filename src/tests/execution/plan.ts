@@ -463,7 +463,14 @@ function nodeCost(
   };
 }
 
-interface OrderDraft { nodeId: string; role: Role; predictability: PlanNode['predictability']; cost: { expectedMs: number } }
+interface OrderDraft {
+  nodeId: string;
+  role: Role;
+  predictability: PlanNode['predictability'];
+  isolation: PlanNode['isolation'];
+  resources: PlanNode['resources'];
+  cost: { expectedMs: number };
+}
 
 /**
  * Least predictable first, shorter first within a class; a prerequisite takes the most urgent key of
@@ -488,23 +495,38 @@ function startOrder(
     return [...seen];
   };
 
-  type Key = [number, number, string];
+  // (class, serial before parallel, shorter first, same leases together, id). Running the nodes that
+  // must be alone first keeps them from draining the parallel ones mid-class; putting equal lease
+  // sets next to each other lets shared holders overlap instead of alternating with exclusive ones.
+  type Key = [number, number, number, string, string];
+  const LAST = Number.MAX_SAFE_INTEGER;
   const byId = new Map(drafts.map((draft) => [draft.nodeId, draft]));
-  const ownKey = (draft: OrderDraft): Key => (
-    draft.role === 'cleanup'
-      ? [Number.MAX_SAFE_INTEGER, 0, draft.nodeId]
-      : [draft.role === 'test' ? classRank(draft.predictability) : Number.MAX_SAFE_INTEGER - 1, draft.cost.expectedMs, draft.nodeId]
-  );
-  const less = (left: Key, right: Key): boolean => (
-    left[0] !== right[0] ? left[0] < right[0] : left[1] !== right[1] ? left[1] < right[1] : left[2] < right[2]
-  );
+  const leases = (draft: OrderDraft): string => draft.resources.map((resource) => `${resource.id}:${resource.mode}`).join(',');
+  const ownKey = (draft: OrderDraft): Key => {
+    if (draft.role === 'cleanup') return [LAST, 0, 0, '', draft.nodeId];
+    return [
+      draft.role === 'test' ? classRank(draft.predictability) : LAST - 1,
+      draft.isolation === 'unknown' ? 0 : 1,
+      draft.cost.expectedMs,
+      leases(draft),
+      draft.nodeId,
+    ];
+  };
+  const less = (left: Key, right: Key): boolean => {
+    for (let index = 0; index < left.length; index += 1) {
+      if (left[index] !== right[index]) return left[index]! < right[index]!;
+    }
+    return false;
+  };
   const keys = new Map<string, Key>();
   for (const draft of drafts) {
     let best = ownKey(draft);
     if (draft.role !== 'cleanup') {
+      // A prerequisite is as urgent as the most urgent node that waits for it.
       for (const dependent of transitiveDependents(draft.nodeId)) {
-        const candidate = ownKey(byId.get(dependent)!);
-        if (less([candidate[0], candidate[1], draft.nodeId], best)) best = [candidate[0], candidate[1], draft.nodeId];
+        const [rank, serial, expectedMs] = ownKey(byId.get(dependent)!);
+        const candidate: Key = [rank, serial, expectedMs, best[3], draft.nodeId];
+        if (less(candidate, best)) best = candidate;
       }
     }
     keys.set(draft.nodeId, best);

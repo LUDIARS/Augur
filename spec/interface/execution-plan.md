@@ -175,9 +175,14 @@ Revisor が守ること:
 
 ### 5.2 並び替え (`least-predictable-first/1`)
 
-1. test ノードの鍵は (クラスの順位、`cost.expectedMs` の昇順、`nodeId`)。クラスの順位は
-   `failing` → `unknown` → `volatile` → `exposed` → `stable`。
-2. 前提になるノード (setup も) の鍵は、それに依存するノードのうち最も早い鍵と同じにする。
+1. test ノードの鍵は (クラスの順位、`isolation: unknown` を先、`cost.expectedMs` の昇順、
+   資源の組、`nodeId`)。クラスの順位は `failing` → `unknown` → `volatile` → `exposed` → `stable`。
+   - 同じクラスの中では、単独で走るノード (`isolation: unknown`) を先に置く。並列に走れるノードの
+     途中に挟まると、その前後で枠が空くためである。
+   - 見込み時間まで同じなら、同じ資源を同じ mode で使うノードを隣に置く。shared 同士が続けば
+     同時に走れる。exclusive を挟むと 1 つずつになる。
+2. 前提になるノード (setup も) の鍵は、それに依存するノードのうち最も早い鍵 (クラス、isolation、
+   見込み時間) と同じにする。
 3. 依存を守ったまま、起動できるノードのうち鍵が最小のものを順に取り出して `order` を振る。
 4. cleanup は、対応する setup に依存する全ノードの後に置く。
 

@@ -449,3 +449,22 @@ describe('execution declarations outside exec-plan', () => {
     await expect(h.operations.flag(sealed.runId, { pullRequestId: 'pr-1' })).rejects.toThrow(/sealed from an execution plan/);
   });
 });
+
+describe('ordering tie-breaks', () => {
+  it('within a class runs the serial nodes first and keeps equal leases next to each other', async () => {
+    const db = (mode: 'shared' | 'exclusive') => [{ id: 'test-db', mode, scope: 'service' as const }];
+    const serial = commandTest('serial');
+    const free = commandTest('free', { isolation: 'declared' });
+    const write = commandTest('write', { isolation: 'declared', resources: db('exclusive') });
+    const readA = commandTest('read a', { isolation: 'declared', resources: db('shared') });
+    const readB = commandTest('read b', { isolation: 'declared', resources: db('shared') });
+    const all = [serial, free, write, readA, readB];
+    const h = harness(all);
+    const result = await plan(h, { baseLedger: all, baseConfig: baseConfig(), policy: POLICY as never });
+    const names = result.nodes.map((node) => result.tests[node.testIds[0]!]!.name);
+    expect(names[0]).toBe('serial');
+    expect(names[1]).toBe('free');
+    expect(names[2]).toBe('write');
+    expect(names.slice(3).sort()).toEqual(['read a', 'read b']);
+  });
+});
