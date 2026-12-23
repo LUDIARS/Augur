@@ -111,7 +111,7 @@ std::optional<std::string> normalize_contract_timestamp(const Json& value) {
 std::optional<ContractEvent> normalize_contract_event(std::string_view line) {
     const std::string text = lapilli::text::js_trim(line);
     if (text.empty()) return std::nullopt;
-    const std::optional<Json> record = js_parse(text);
+    const std::optional<Json> record = js_parse(text, nullptr, LoneSurrogates::keep);
     if (!record || !record->is_object()) return std::nullopt;
     const std::optional<Kind> kind = kind_of(string_of(member(*record, "msg")).value_or(""));
     if (!kind) return std::nullopt;

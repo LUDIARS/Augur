@@ -191,14 +191,105 @@ function scriptContracts(box) {
   box.write("repo/augur.contracts.json", { version: 1, contracts: [{ id: "C-1", criterion: "C-1 area: 負の大きさは無い", symbol: "area", file: "src/area.ts", module: "contracts/area.contract.ts" }] });
 }
 
-/** Seeds runs.sqlite with stored runs, then runs `argv`. */
-const stored = (name, argv, runs) => verb(name, argv, { setup: (box) => {
-  box.repository();
+// ---- Contracts on C++ functions, observed while the stored run r-1 was running.
+const cppContract = (id, symbol, extra = {}) => ({ id, criterion: `${symbol} を守る`, symbol, file: "src/shape.cpp", module: "contracts/shape.hpp", ...extra });
+const cppManifest = (contracts, extra = {}) => ({ version: 1, contractsDir: "contracts", importFrom: "augur/contract_runtime.hpp", runtimeFile: "include/augur/contract_runtime.hpp", contracts, ...extra });
+const WRAPPED = [cppContract("C-1", "area"), cppContract("契約-長い名前", "Box.volume"), cppContract("C-3", "Box.label")];
+
+function cppContracts(box, options) {
+  box.repository(options);
+  box.write("repo/src/shape.cpp", [
+    "int area(int width, int height) { return width * height; }",
+    "class Box {",
+    " public:",
+    "  int volume() const { return side_ * side_; }",
+    "  int label(int x) { return x; }",
+    " private:",
+    "  int side_ = 1;",
+    "};",
+    "",
+  ].join("\n"));
+  box.write("repo/contracts/shape.hpp", "#pragma once\ninline const auto shape_checks = augur::predicates([](int) { return true; });\n");
+  box.write("repo/augur.inject.json", { service: "geo", include: ["src/**/*.cpp"], rules: { "contract-wrap": true } });
+  box.write("repo/augur.contracts.json", cppManifest(WRAPPED));
+}
+
+const observation = (msg, contract, id, ctx, time = "2026-01-05T00:00:00.500Z") => ({ time, msg, ctx: { contract, id, ...ctx } });
+/** Two events on each side of the window's ends, violations in every phase, and lines that belong to nobody. */
+const duringTheRun = (ids) => [
+  observation("contract observed", "C-1", ids["C-1"], {}, "2026-01-04T23:59:59.999Z"),
+  observation("contract observed", "C-1", ids["C-1"], {}, "2026-01-05T00:00:00.000Z"),
+  observation("contract observed", "C-1", ids["C-1"], {}, "2026-01-05T09:00:01.000+09:00"),
+  observation("contract observed", "C-1", ids["C-1"], {}, "2026-01-05T00:00:01.001Z"),
+  observation("contract observed", "C-1", ids["C-1"], {}, null),
+  observation("contract violated", "C-1", "00000000"),
+  observation("contract violated", "C-9", ids["C-1"]),
+  ...["pre", "post", "postThrow", "invariant", "zzz"].map((phase, index) => observation("contract violated", "契約-長い名前", ids["契約-長い名前"], { phase, reason: `${phase} が破れた | 😀\n${index} 行目`, where: "src/shape.cpp:4" }, `2026-01-05T00:00:00.${100 + index}Z`)),
+  observation("contract predicate threw", "契約-長い名前", ids["契約-長い名前"], { reason: "half \ud83d pair" }, "2026-01-05T00:00:00.900Z"),
+];
+const WINDOW = { flag: undefined, verdict: { decision: "accept", by: "neco", at: "2026-01-05T00:00:02.000Z" } };
+
+/** The markers `inject apply` has just written, by contract id. */
+const markers = (box) => Object.fromEntries([...box.read("repo/src/shape.cpp").matchAll(/ContractSpec\{"([^"]+)", "([0-9a-f]{8})"/g)].map((hit) => [hit[1], hit[2]]));
+
+/**
+ * Wraps the functions, writes the log, lets `edit` spoil something, then runs each of `argvs` for r-1.
+ * The commands run outside the repository: the Node edition logs its own contracts to <cwd>/logs.
+ */
+function contractSteps(name, argvs, { edit = () => {}, events = duringTheRun, run = {}, env } = {}) {
+  let ready;
+  const prepare = (box) => {
+    if (ready === box) return;
+    ready = box;
+    box.write("repo/logs/contracts.jsonl", events(markers(box)).map((line) => `${JSON.stringify(line)}\n`).join(""));
+    edit(box);
+  };
+  return { name, cwd: "work", env, files: ["data", "requests.json"], teardown: closeService, mask: portMask,
+    setup: async (box) => {
+      box.write("work/.keep", "");
+      cppContracts(box);
+      seed(box, [seededRun(box, { ...WINDOW, ...run })]);
+      box.url = await service(box, { [VERIFY("12")]: [200, {}] });
+    },
+    steps: [
+      { argv: ["inject", "apply", "--project", "../repo", "--rule", "contract-wrap"] },
+      ...argvs.map((argv) => ({ argv: (box) => { prepare(box); return ["tests", argv[0], "r-1", ...argv.slice(1)]; } })),
+    ] };
+}
+const REPORTS = [["report"], ["report", "--json"], ["report", "--markdown"]];
+/** flag with the address of the stand-in for Revisor. */
+const flagStep = (...rest) => ({ argv: (box) => ["tests", "flag", "r-1", "--pr", "12", "--revisor-url", box.url, ...rest] });
+const contractFlag = (name, options) => {
+  const item = contractSteps(name, [["report"]], options);
+  return { ...item, steps: [...item.steps, flagStep("--json"), flagStep()] };
+};
+const editManifest = (value) => (box) => box.write("repo/augur.contracts.json", value);
+/** What is still wrapped, plus one contract that was declared after `inject apply`. */
+const laterContract = editManifest(cppManifest([...WRAPPED, cppContract("C-4", "nowhere"), cppContract("C-5", "area", { file: "./src/none.cpp", sample: 0.5 })]));
+
+/** A command test that writes the evidence itself, so the window is the real run's. */
+function observedByTests(box) {
+  cppContracts(box, { records: [command("command observes", ["node", "tools/observe.mjs"])] });
+  box.write("repo/tools/observe.mjs", [
+    'import { appendFileSync, mkdirSync, readFileSync } from "node:fs";',
+    'const ids = Object.fromEntries([...readFileSync("src/shape.cpp", "utf8").matchAll(/ContractSpec\\{"([^"]+)", "([0-9a-f]{8})"/g)].map((hit) => [hit[1], hit[2]]));',
+    'mkdirSync("logs", { recursive: true });',
+    'const say = (msg, contract, ctx, time) => appendFileSync("logs/app.jsonl", `${JSON.stringify({ time, msg, ctx: { contract, id: ids[contract], ...ctx } })}\\n`);',
+    'say("contract observed", "C-1", {}, new Date().toISOString());',
+    'say("contract observed", "C-1", {}, new Date(Date.now() - 3600_000).toISOString());',
+    'say("contract violated", "C-3", { phase: "post", reason: "負の値" }, new Date().toISOString());',
+    "",
+  ].join("\n"));
+}
+
+/** Seeds runs.sqlite with stored runs. */
+function seed(box, runs) {
   const database = new DatabaseSync(join(box.data, "runs.sqlite"));
   database.exec("CREATE TABLE runs (run_id TEXT PRIMARY KEY, repository TEXT NOT NULL, started_at TEXT NOT NULL, data TEXT NOT NULL)");
-  for (const run of runs(box)) database.prepare("INSERT INTO runs VALUES (?, ?, ?, ?)").run(run.runId, run.repository, run.startedAt, JSON.stringify(run));
+  for (const run of runs) database.prepare("INSERT INTO runs VALUES (?, ?, ?, ?)").run(run.runId, run.repository, run.startedAt, JSON.stringify(run));
   database.close();
-} });
+}
+const stored = (name, argv, runs) => verb(name, argv, { setup: (box) => { box.repository(); seed(box, runs(box)); } });
 const seededRun = (box, overrides = {}) => ({
   runId: "r-1", repository: "Example/Repo", repoPath: box.repo, headSha: "abc", branch: null,
   bundle: { kind: "all", selector: null, testIds: [PASSING, "t-gone"], reason: { [PASSING]: "all", "t-gone": "all" } },
@@ -562,6 +653,39 @@ export default [
   verb("prune a retired file", ["prune", "--apply", "--json"], { setup: retiredFiles, files: ["repo/.augur/tests.jsonl", "repo/test"] }),
   verb("prune preview of a retired file", ["prune"], { setup: retiredFiles, files: ["repo/.augur/tests.jsonl", "repo/test"] }),
   verb("prune a file that is already gone", ["prune", "--apply"], { setup: (box) => { retiredFiles(box); rmSync(join(box.repo, "test", "old b.test.ts")); }, files: ["repo/.augur/tests.jsonl", "repo/test"] }),
+  contractSteps("report with contracts on C++ functions", REPORTS),
+  contractSteps("report with contracts declared after the injection", REPORTS, { edit: laterContract }),
+  contractSteps("report with contracts and a run without milliseconds", [["report", "--json"]], { run: { startedAt: "2026-01-05T00:00:00Z", finishedAt: "2026-01-05T00:00:01Z" } }),
+  contractSteps("report with contracts and evidence", [["report"], ["report", "--markdown"]], { run: { evidence: [], unresolvedUxRefs: ["UX-1"] } }),
+  contractSteps("report with contracts nobody called", REPORTS, { events: () => [] }),
+  contractSteps("report with contracts and no logs", [["report"]], { edit: (box) => rmSync(join(box.repo, "logs"), { recursive: true }) }),
+  // The Node edition logs its own contracts there too and would count them as foreign: `edit` starts afresh, and there is one report.
+  contractSteps("report with contracts and logs elsewhere", [["report"]], { env: { VESTIGIUM_LOGS_DIR: "../elsewhere" }, edit: (box) => { rmSync(join(box.root, "elsewhere"), { recursive: true, force: true }); box.write("elsewhere/geo.jsonl", box.read("repo/logs/contracts.jsonl")); rmSync(join(box.repo, "logs"), { recursive: true }); } }),
+  contractSteps("report with contracts and a file for a log directory", [["report"]], { edit: (box) => { rmSync(join(box.repo, "logs"), { recursive: true }); box.write("repo/logs", "x"); } }),
+  contractSteps("report with contracts that are no longer injected", [["report", "--json"]], { edit: (box) => rmSync(join(box.repo, "augur.inject.json")) }),
+  contractSteps("report with contracts and a broken injection file", [["report"]], { edit: (box) => box.write("repo/augur.inject.json", "{") }),
+  contractSteps("report with contracts and a source that is gone", [["report"]], { edit: (box) => rmSync(join(box.repo, "src", "shape.cpp")) }),
+  contractSteps("report with contracts and a predicate that is gone", [["report"]], { edit: (box) => rmSync(join(box.repo, "contracts", "shape.hpp")) }),
+  contractSteps("report with an empty contract file", REPORTS, { edit: editManifest(cppManifest([])) }),
+  contractFlag("flag with contracts on C++ functions"),
+  contractFlag("flag with contracts nobody called", { events: () => [] }),
+  contractFlag("flag with an empty contract file", { edit: editManifest(cppManifest([])) }),
+  ...[["that is not JSON", "{"], ["that is null", "null"], ["with an unknown field", cppManifest(WRAPPED, { extra: 1 })], ["with an id used twice", cppManifest([WRAPPED[0], WRAPPED[0]])], ["that leaves the project", cppManifest([cppContract("C-1", "area", { file: "../out.cpp" })])]]
+    .map(([label, value]) => contractFlag(`report and flag with a contract file ${label}`, { edit: editManifest(value) })),
+  { name: "report of a run whose tests called the contracts", cwd: "work", files: ["requests.json"], teardown: closeService, mask: portMask,
+    setup: async (box) => { box.write("work/.keep", ""); observedByTests(box); box.url = await service(box, { [VERIFY("12")]: [200, {}] }); },
+    steps: [
+      { argv: ["inject", "apply", "--project", "../repo", "--rule", "contract-wrap"] },
+      { argv: ["tests", "run", "--repo", "../repo", "--bundle", "all", "--json"] },
+      { argv: (box, { previous }) => ["tests", "verdict", (box.runId = JSON.parse(previous).runId), "--reject", "--by", "neco", "--json"] },
+      ...REPORTS.map((argv) => ({ argv: (box) => ["tests", "report", box.runId, ...argv.slice(1)] })),
+      { argv: (box) => ["tests", "flag", box.runId, "--pr", "12", "--revisor-url", box.url] },
+    ] },
+  { ...contractFlag("handover of report and flag when one contract of several is TypeScript", { edit: (box) => {
+    box.write("repo/src/area.ts", "export function area(size: number): number {\n  return size * size;\n}\n");
+    box.write("repo/contracts/area.contract.ts", "export default { pre: (size: number) => size >= 0 };\n");
+    box.write("repo/augur.contracts.json", cppManifest([...WRAPPED, cppContract("C-TS", "area", { file: "src/area.ts", module: "contracts/area.contract.ts" })]));
+  } }), handover: true },
   verb("flag without a pull request", ["flag", "r-nope"]),
   verb("evidence of an unknown run", ["evidence", "r-nope"]),
   // exec-plan: what Revisor launches. Nothing is launched here.
