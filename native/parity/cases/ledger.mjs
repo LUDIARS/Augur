@@ -181,6 +181,15 @@ function evidenceSteps(name, replies, argvs, mapping) {
 }
 const badMapping = (name, mapping) => evidenceSteps(`evidence with ${name}`, {}, [["evidence"]], mapping);
 
+/** The usual repository with one contract on a TypeScript function that is not called. */
+function scriptContracts(box) {
+  box.repository();
+  box.write("repo/augur.inject.json", { service: "geo", include: ["src/**/*.ts"] });
+  box.write("repo/src/area.ts", "export function area(size: number): number {\n  return size * size;\n}\n");
+  box.write("repo/contracts/area.contract.ts", "export default { pre: (size: number) => size >= 0 };\n");
+  box.write("repo/augur.contracts.json", { version: 1, contracts: [{ id: "C-1", criterion: "C-1 area: 負の大きさは無い", symbol: "area", file: "src/area.ts", module: "contracts/area.contract.ts" }] });
+}
+
 /** Seeds runs.sqlite with stored runs, then runs `argv`. */
 const stored = (name, argv, runs) => verb(name, argv, { setup: (box) => {
   box.repository();
@@ -403,6 +412,12 @@ export default [
   stored("report in markdown with evidence", ["report", "r-1", "--markdown"], (box) => [seededRun(box, { evidence: [] })]),
   stored("report of a repository that is gone", ["report", "r-1"], (box) => [seededRun(box, { repoPath: join(box.root, "gone") })]),
   stored("verdict keeps the fields in order", ["verdict", "r-1", "--accept", "--by", "neco", "--json"], (box) => [seededRun(box, { flag: { target: "revisor", pullRequestId: "1", at: "2026-01-06T00:00:00.000Z", outcome: "ok" } })]),
+  { name: "handover of report and flag when the contracts are TypeScript", handover: true, setup: async (box) => { scriptContracts(box); box.url = await service(box, { [VERIFY("12")]: [200, {}] }); }, files: ["data", "requests.json"], teardown: closeService, mask: portMask, steps: [
+    { argv: ["tests", "run", "--bundle", "all", "--json"] },
+    { argv: (box, { previous }) => ["tests", "verdict", (box.runId = JSON.parse(previous).runId), "--accept", "--by", "neco", "--json"] },
+    { argv: (box) => ["tests", "report", box.runId] },
+    { argv: (box) => ["tests", "flag", box.runId, "--pr", "12", "--revisor-url", box.url] },
+  ] },
   verb("report in two formats", ["report", "r-1", "--json", "--markdown"]),
   verb("report without a run", ["report"]),
   { name: "report names the antipatterns", setup: (box) => box.repository({ records: [record({ elegantiaRefs: ["AP01", "AP02"] })] }), steps: [
