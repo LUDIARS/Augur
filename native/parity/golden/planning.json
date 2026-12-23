@@ -510,6 +510,26 @@
   "stdout": "",
   "stderr": "error: changeProfile.counts.code: Expected number, received string\n"
  },
+ "review-plan generated files with dependencyOnly true": {
+  "exit": "0",
+  "stdout": "{\n  \"stages\": [\n    {\n      \"id\": \"anatomia_code_analysis\",\n      \"run\": false,\n      \"reason\": \"実行コードを含まない変更 (generated) なので、コード解析が報告できる対象がありません\"\n    }\n  ],\n  \"testCases\": [\n    \"always\"\n  ]\n}\n",
+  "stderr": ""
+ },
+ "review-plan generated files with dependencyOnly false": {
+  "exit": "0",
+  "stdout": "{\n  \"stages\": [\n    {\n      \"id\": \"anatomia_code_analysis\",\n      \"run\": false,\n      \"reason\": \"実行コードを含まない変更 (generated) なので、コード解析が報告できる対象がありません\"\n    },\n    {\n      \"id\": \"security_review\",\n      \"run\": false,\n      \"reason\": \"実行されるコードが動いていないため攻撃面が変化しません\"\n    }\n  ],\n  \"testCases\": [\n    \"always\"\n  ]\n}\n",
+  "stderr": ""
+ },
+ "review-plan generated files with dependencyOnly undefined": {
+  "exit": "0",
+  "stdout": "{\n  \"stages\": [\n    {\n      \"id\": \"anatomia_code_analysis\",\n      \"run\": false,\n      \"reason\": \"実行コードを含まない変更 (generated) なので、コード解析が報告できる対象がありません\"\n    },\n    {\n      \"id\": \"security_review\",\n      \"run\": false,\n      \"reason\": \"実行されるコードが動いていないため攻撃面が変化しません\"\n    }\n  ],\n  \"testCases\": [\n    \"always\"\n  ]\n}\n",
+  "stderr": ""
+ },
+ "review-plan generated files with dependencyOnly \"true\"": {
+  "exit": "1",
+  "stdout": "",
+  "stderr": "error: changeProfile.dependencyOnly: Expected boolean, received string\n"
+ },
  "review-plan wrong nested type": {
   "exit": "1",
   "stdout": "",

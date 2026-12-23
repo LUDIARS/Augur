@@ -44,6 +44,15 @@ LAPILLI_TEST("文書だけの変更は、解析と脆弱性の点検を省く") 
     LAPILLI_CHECK(result.at("testCases") == Json({"check", "docs-lint"}));
 }
 
+LAPILLI_TEST("依存の更新だけの変更は、脆弱性の点検を頼む側に任せる") {
+    Json asked = request(R"(["generated"])", false);
+    LAPILLI_CHECK_EQ(answer(asked).at("stages").size(), std::size_t{2});
+    asked["changeProfile"]["dependencyOnly"] = true;
+    const Json stages = answer(asked).at("stages");
+    LAPILLI_CHECK_EQ(stages.size(), std::size_t{1});
+    LAPILLI_CHECK(stages[0].at("id") == "anatomia_code_analysis");
+}
+
 LAPILLI_TEST("動くものが変われば何も省かず、動かして確かめるものを足す") {
     const Json result = answer(request(R"(["code"])", false));
     LAPILLI_CHECK(result.at("stages").empty());

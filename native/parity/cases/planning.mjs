@@ -185,5 +185,8 @@ export default [
   review("cases in every combination", reviewRequest({ testCases: [undefined, null, [], ["code"], ["docs"]].flatMap((kinds, index) => [true, false].flatMap((runtime) => [true, false].map((always) => ({ name: `${index}-${runtime}-${always}`, kinds, runtime, always })))) }, { counts: { code: 2 } })),
   review("fractional version", reviewRequest({ version: 1.5 })),
   review("wrong count", reviewRequest({}, { counts: { code: "2" } })),
+  ...[true, false, undefined, "true"].map((dependencyOnly) =>
+    review(`generated files with dependencyOnly ${JSON.stringify(dependencyOnly)}`,
+      reviewRequest({ stageIds: ["security_review", "anatomia_code_analysis"] }, { kinds: ["generated"], runtimeSurfaces: [], dependencyOnly }))),
   review("wrong nested type", reviewRequest({}, { changedFiles: "4" })),
 ];
