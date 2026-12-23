@@ -21,7 +21,8 @@ constexpr int kMaxDepth = 4096;
 
 class Parser {
 public:
-    explicit Parser(std::string_view text) : s_(text) {}
+    Parser(std::string_view text, LoneSurrogates surrogates)
+        : s_(text), keep_(surrogates == LoneSurrogates::keep) {}
 
     std::optional<Json> run(std::string* why) {
         Json value;
@@ -37,6 +38,7 @@ public:
 
 private:
     std::string_view s_;
+    bool keep_;
     std::size_t pos_ = 0;
     std::string why_;
 
@@ -285,7 +287,7 @@ private:
                         why_.clear();
                     }
                     // 対にならないサロゲート
-                    append_utf8(out, cp >= 0xD800 && cp <= 0xDFFF ? 0xFFFD : cp);
+                    append_utf8(out, !keep_ && cp >= 0xD800 && cp <= 0xDFFF ? 0xFFFD : cp);
                     break;
                 }
                 default:
@@ -332,8 +334,9 @@ private:
 
 } // namespace
 
-std::optional<lapilli::Json> js_parse(std::string_view text, std::string* why) {
-    return Parser(text).run(why);
+std::optional<lapilli::Json> js_parse(std::string_view text, std::string* why,
+                                      LoneSurrogates surrogates) {
+    return Parser(text, surrogates).run(why);
 }
 
 } // namespace augur
