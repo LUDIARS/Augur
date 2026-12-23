@@ -109,7 +109,7 @@ function groupResults(report: Report): Array<[string, RunRecord['results']]> {
       groups.set(domain, group);
     }
   }
-  const rank: Record<RunRecord['results'][number]['status'], number> = { failed: 0, error: 1, passed: 2, skipped: 3 };
+  const rank: Record<RunRecord['results'][number]['status'], number> = { failed: 0, error: 1, not_run: 2, cancelled: 3, passed: 4, skipped: 5 };
   return [...groups.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([domain, results]) => [
     domain,
     [...results].sort((left, right) => rank[left.status] - rank[right.status] || left.testId.localeCompare(right.testId)),
@@ -122,5 +122,5 @@ function elegantiaSuffix(test: TestRecord | undefined): string {
 }
 
 function symbol(status: RunRecord['results'][number]['status']): string {
-  return { passed: '✔', failed: '✘', skipped: '–', error: '!' }[status];
+  return { passed: '✔', failed: '✘', skipped: '–', error: '!', not_run: '·', cancelled: '·' }[status];
 }

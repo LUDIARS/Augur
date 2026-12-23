@@ -13,6 +13,7 @@ export function normalizer(sandbox, mask = []) {
     out = out.replaceAll(sandbox.root.replace(/^([A-Z]):/i, (_, drive) => `/mnt/${drive.toLowerCase()}`).replaceAll("\\", "/"), "<ROOT>"); // {cwd_posix}
     out = out.replace(/\br-\d{17}-[0-9a-f]{8}\b/g, "<RUN>");
     out = out.replace(/\bplan_[0-9A-HJKMNP-TV-Z]{26}\b/g, "<PLAN>");
+    out = out.replace(/\bxp_\d{8}T\d{6}_[0-9a-f]{4}\b/g, "<XPLAN>");
     // Fixture times are whole seconds before 2026-02; the clock is always later than that.
     out = out.replace(/\b20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z\b/g, (time) => (time < "2026-02" ? time : "<NOW>"));
     out = out.replace(/(\\?"durationMs\\?":\s*)\d+(\.\d+)?/g, "$1<MS>");

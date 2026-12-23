@@ -7,7 +7,7 @@ status: planned
 tags:
   - test-lifecycle
   - cli
-updated: 2026-09-05
+updated: 2026-12-23
 ---
 
 # `augur tests …` (CLI)
@@ -31,6 +31,9 @@ shell 不要、`--json` で機械可読、exit code は下表。
 | `plan --repo <wt> --incident <file\|run:<runId>> [--json]` | incident からの計画 | − |
 | `author --plan <planId> --repo <wt> [--author session\|claude-cli] [--before <sha>] [--bus <name>]` | 計画の target を作成。`session` は brief を出すだけ | ○ (`claude-cli` 時) |
 | `run --repo <wt> --bundle pr[:<base>]\|domain:<name>\|all\|ids:<id,…> [--head <sha>] [--bus <name>] [--cached] [--no-promote] [--for-revisor] [--json]` | バンドル実行 → `runId` | ○ (`--for-revisor` 時は×) |
+| `exec-plan --repo <wt> --bundle <b>… --subject <file> [--policy <file>] [--base-ledger <file>] [--base-config <file>] [--changed-anchors <file>] [--changed-paths <file>] [--bus <name>] [--plan-schema <n>] --json` | Revisor が起動する実行計画 ([execution-plan.md](./execution-plan.md))。何も起動しない | − |
+| `ingest --plan <file> --outcome <file> --json` | Revisor が書いたノード結果からテスト単位の結果を導く | − |
+| `seal --plan <file> --outcomes <dir> [--repo <wt>] --json` | 全ノードの結果から `RunRecord` を確定 | − (キャッシュへ) |
 | `report <runId> [--json\|--markdown]` | 判断者向け報告 | − |
 | `verdict <runId> --accept\|--reject --by <who> [--note <text>]` | 判断を記録 | − (キャッシュへ) |
 | `flag <runId> --pr <revisorPrId> [--revisor-url <u>]` | Revisor へ保証フラグ ([revisor-verification.md](./revisor-verification.md)) | − |
@@ -108,6 +111,13 @@ skip / error は理由を ` — ` の後に書く (例 `requires authentication 
 一致することを確認する事前条件。不一致なら実行前に exit 1 とし、別の head を保証した形の
 `RunRecord` を作らない。
 
+`exec-plan` / `ingest` / `seal` の exit code とエラー出力は [execution-plan.md](./execution-plan.md) §2 にある
+(0 = 成功、1 = 使い方の誤り・契約違反、2 = 内部エラー、`exec-plan` だけ 3 = 必須テスト集合が空)。
+`--json` のとき、エラーは stdout に `{ "error": { "code", "message", "details" } }` として出る。
+
+`run` は `requires` / `role: setup` / `role: cleanup` を持つレコードを含むバンドルを実行前に exit 1 で断る。
+前提と後始末の順序は実行計画 (`exec-plan`) でしか守れないためである。`--bundle` を 2 回渡すのも exit 1。
+
 `--for-revisor` だけ failed → 1 にするのは、Revisor の登録テストは exit code で成否を
 見るため。同じ理由で `--for-revisor` は**バンドルが空でも 0** を返す (docs-only PR で
 `pr` バンドルが空になるのは正常で、「テストが落ちた」ではない)。`--for-revisor` が
@@ -117,6 +127,7 @@ skip / error は理由を ` — ` の後に書く (例 `requires authentication 
 
 - [cli.md](./cli.md)
 - [tests-api.md](./tests-api.md)
+- [execution-plan.md](./execution-plan.md)
 - [../feature/test-lifecycle.md](../feature/test-lifecycle.md)
 - [../feature/test-authoring.md](../feature/test-authoring.md)
 - [../plan/2026-09-05-live-contract-testing.md](../plan/2026-09-05-live-contract-testing.md)

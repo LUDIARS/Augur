@@ -100,7 +100,7 @@ bool file_exists(std::string_view path) {
     return fs::exists(to_path(path), error);
 }
 
-Expected<std::string> read_text(std::string_view path) {
+Expected<std::string> read_bytes(std::string_view path) {
     const fs::path file = to_path(path);
     std::error_code error;
     if (fs::is_directory(file, error))
@@ -111,7 +111,12 @@ Expected<std::string> read_text(std::string_view path) {
     std::ostringstream bytes;
     bytes << input.rdbuf();
     if (input.bad()) return io_failure(last_error(), "read");
-    return lapilli::text::sanitize_utf8(std::move(bytes).str());
+    return std::move(bytes).str();
+}
+
+Expected<std::string> read_text(std::string_view path) {
+    AUGUR_TRY(const std::string bytes, read_bytes(path));
+    return lapilli::text::sanitize_utf8(bytes);
 }
 
 Expected<Done> write_text(std::string_view path, std::string_view text) {

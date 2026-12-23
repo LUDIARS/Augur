@@ -4,6 +4,7 @@
 #include "contracts/summary.hpp"
 #include "ledger/bundle.hpp"
 #include "ledger/evidence.hpp"
+#include "ledger/execution_ingest.hpp"
 #include "ledger/fields.hpp"
 #include "ledger/flag.hpp"
 #include "ledger/retirement.hpp"
@@ -190,6 +191,27 @@ Expected<Json> catalog(const AugurConfig& config, const std::string& repo_path) 
 Expected<RunRecord> run(const AugurConfig& config, const RunInput& input) {
     AUGUR_TRY(RunStore store, RunStore::open(config));
     return execute_run(input, config, store);
+}
+
+Contracted<std::optional<ExecutionPlan>> exec_plan(const AugurConfig& config,
+                                                   const ExecPlanInput& input) {
+    AUGUR_TRY(const RunStore store, or_internal(RunStore::open(config)));
+    return build_execution_plan(input, config, store);
+}
+
+Contracted<Json> ingest(const std::string& plan_path, const std::string& outcome_path) {
+    // Node 版と同じく、結果のファイルを先に読む
+    AUGUR_TRY(const LoadedOutcome loaded, read_outcome_file(outcome_path));
+    AUGUR_TRY(const ExecutionPlan plan, read_plan_file(plan_path));
+    AUGUR_TRY(const std::vector<RunResult> results, ingest_outcome(plan, loaded));
+    return Json{{"nodeId", loaded.outcome.at("nodeId")}, {"results", results}};
+}
+
+Contracted<RunRecord> seal(const AugurConfig& config, const std::string& plan_path,
+                           const std::string& outcomes_directory, const std::string& repo_path) {
+    AUGUR_TRY(const ExecutionPlan plan, read_plan_file(plan_path));
+    AUGUR_TRY(RunStore store, or_internal(RunStore::open(config)));
+    return seal_plan(plan, outcomes_directory, repo_path, store);
 }
 
 Expected<RunRecord> find_run(const AugurConfig& config, const std::string& run_id) {

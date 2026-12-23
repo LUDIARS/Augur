@@ -7,7 +7,9 @@
 #include "lapilli/process.hpp"
 
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace augur {
@@ -33,6 +35,9 @@ Expected<BusOutput> run_on_bus(const BusConfig& bus, const BusInput& input);
 // 子に渡す環境変数。決まった名前と allow にあるものだけ。AUGUR_ で始まるものは必ず落とす
 lapilli::process::EnvList allowed_environment(const std::vector<std::string>& allow,
                                               const lapilli::process::EnvList& source);
+
+// どの bus でも子に渡す名前 (ESSENTIAL_ENV)
+std::span<const std::string_view> essential_environment();
 
 std::string posix_quote(const std::string& value);
 std::vector<std::string> expand_wrapper(const std::vector<std::string>& command,

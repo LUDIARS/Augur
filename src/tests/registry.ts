@@ -14,7 +14,8 @@ import {
 } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { ZodError } from 'zod';
-import { testRecordSchema, type TestRecord } from './types.ts';
+import { loadTestsConfig } from './config.ts';
+import { EXECUTION_DECLARATION_FIELDS, testRecordSchema, type TestRecord } from './types.ts';
 
 const HISTORY_FIELDS = [
   'createdAt',
@@ -134,7 +135,53 @@ export function lintRegistry(repoPath: string): string[] {
     return [messageOf(error)];
   }
 
-  return validateRegistry(repoPath, records);
+  return [...validateRegistry(repoPath, records), ...executionDeclarationErrors(repoPath, records)].sort();
+}
+
+/** Lint for the execution declarations; `tests exec-plan` reports the same faults with their contract codes. */
+function executionDeclarationErrors(repoPath: string, records: readonly TestRecord[]): string[] {
+  const errors: string[] = [];
+  const byId = new Map(records.map((record) => [record.id, record]));
+  const declaring = records.filter((record) => EXECUTION_DECLARATION_FIELDS.some((field) => record[field] !== undefined));
+  if (declaring.length > 0) {
+    try {
+      if (loadTestsConfig(repoPath).version < 2) {
+        errors.push(...declaring.map((record) => `${record.id}: execution declarations need "version": 2 in .augur/tests.config.json`));
+      }
+    } catch (error) {
+      errors.push(messageOf(error));
+    }
+  }
+  for (const record of declaring) {
+    const role = record.role ?? 'test';
+    for (const required of record.requires ?? []) {
+      const target = byId.get(required);
+      if (target === undefined || target.status === 'retired') errors.push(`${record.id}: requires ${required}, which is not registered or is retired`);
+      else if ((target.role ?? 'test') === 'cleanup') errors.push(`${record.id}: requires ${required}, which is a cleanup`);
+    }
+    if (role === 'cleanup') {
+      const setup = record.cleanupOf === undefined ? undefined : byId.get(record.cleanupOf);
+      if (setup === undefined || (setup.role ?? 'test') !== 'setup') errors.push(`${record.id}: cleanupOf must name a setup`);
+      if ((record.requires ?? []).length > 0) errors.push(`${record.id}: a cleanup must not declare requires`);
+    } else if (record.cleanupOf !== undefined) {
+      errors.push(`${record.id}: cleanupOf is only for role cleanup`);
+    }
+  }
+  const visiting = new Set<string>();
+  const done = new Set<string>();
+  const walk = (id: string, trail: readonly string[]): void => {
+    if (done.has(id)) return;
+    if (visiting.has(id)) {
+      errors.push(`${id}: requires form a cycle: ${[...trail.slice(trail.indexOf(id)), id].join(' -> ')}`);
+      return;
+    }
+    visiting.add(id);
+    for (const required of byId.get(id)?.requires ?? []) if (byId.has(required)) walk(required, [...trail, id]);
+    visiting.delete(id);
+    done.add(id);
+  };
+  for (const record of declaring) walk(record.id, []);
+  return errors;
 }
 
 export function loadValidatedRegistry(repoPath: string): TestRecord[] {

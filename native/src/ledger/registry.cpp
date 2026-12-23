@@ -1,5 +1,7 @@
 #include "ledger/registry.hpp"
 
+#include "config/tests_config.hpp"
+#include "ledger/fields.hpp"
 #include "model/records.hpp"
 #include "support/collate.hpp"
 #include "support/files.hpp"
@@ -12,6 +14,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <functional>
 #include <map>
 #include <set>
 
@@ -70,6 +73,89 @@ std::vector<std::string> validate(const std::string& repo_path, const TestRecord
     return errors;
 }
 
+std::string role_of(const Json& record) {
+    const Json* role = member(record, "role");
+    return role == nullptr ? "test" : role->get<std::string>();
+}
+
+std::vector<std::string> requires_of(const Json* record) {
+    const Json* list = record == nullptr ? nullptr : member(*record, "requires");
+    return list == nullptr ? std::vector<std::string>{} : list->get<std::vector<std::string>>();
+}
+
+// 実行宣言のつじつま。tests exec-plan は同じ誤りを契約の符号つきで返す
+std::vector<std::string> execution_declaration_errors(const std::string& repo_path,
+                                                      const TestRecords& records) {
+    std::vector<std::string> errors;
+    std::map<std::string, const Json*> by_id;
+    std::vector<const Json*> declaring;
+    for (const Json& record : records) {
+        by_id[text_at(record, "id")] = &record;
+        const auto& fields = execution_declaration_fields();
+        if (std::any_of(fields.begin(), fields.end(),
+                        [&](const std::string& field) { return record.contains(field); }))
+            declaring.push_back(&record);
+    }
+    const auto find = [&](const std::string& id) -> const Json* {
+        const auto found = by_id.find(id);
+        return found == by_id.end() ? nullptr : found->second;
+    };
+    if (!declaring.empty()) {
+        const auto config = load_tests_config(repo_path);
+        if (!config)
+            errors.push_back(issue_list(config.error()));
+        else if (config->version < 2)
+            for (const Json* record : declaring)
+                errors.push_back(text_at(*record, "id") +
+                                 ": execution declarations need "
+                                 "\"version\": 2 in "
+                                 ".augur/tests.config.json");
+    }
+    for (const Json* record : declaring) {
+        const std::string &id = text_at(*record, "id"), role = role_of(*record);
+        const std::vector<std::string> needs = requires_of(record);
+        for (const std::string& required : needs) {
+            const Json* target = find(required);
+            if (target == nullptr || target->at("status") == "retired")
+                errors.push_back(id + ": requires " + required +
+                                 ", which is not registered or is retired");
+            else if (role_of(*target) == "cleanup")
+                errors.push_back(id + ": requires " + required + ", which is a cleanup");
+        }
+        const Json* cleanup_of = member(*record, "cleanupOf");
+        if (role == "cleanup") {
+            const Json* setup =
+                cleanup_of == nullptr ? nullptr : find(cleanup_of->get<std::string>());
+            if (setup == nullptr || role_of(*setup) != "setup")
+                errors.push_back(id + ": cleanupOf must name a setup");
+            if (!needs.empty()) errors.push_back(id + ": a cleanup must not declare requires");
+        } else if (cleanup_of != nullptr) {
+            errors.push_back(id + ": cleanupOf is only for role cleanup");
+        }
+    }
+    std::set<std::string> visiting, done;
+    const std::function<void(const std::string&, const std::vector<std::string>&)> walk =
+        [&](const std::string& id, const std::vector<std::string>& trail) {
+            if (done.contains(id)) return;
+            if (visiting.contains(id)) {
+                std::string cycle;
+                for (auto at = std::find(trail.begin(), trail.end(), id); at != trail.end(); ++at)
+                    cycle += *at + " -> ";
+                errors.push_back(id + ": requires form a cycle: " + cycle + id);
+                return;
+            }
+            visiting.insert(id);
+            std::vector<std::string> next = trail;
+            next.push_back(id);
+            for (const std::string& required : requires_of(find(id)))
+                if (find(required) != nullptr) walk(required, next);
+            visiting.erase(id);
+            done.insert(id);
+        };
+    for (const Json* record : declaring) walk(text_at(*record, "id"), {});
+    return errors;
+}
+
 Expected<Done> write_registry(const std::string& repo_path, const TestRecords& records) {
     TestRecords parsed;
     for (const Json& record : records) {
@@ -98,7 +184,8 @@ RegistryExpected<TestRecords> read_registry(const std::string& repo_path) {
     if (!file_exists(path)) return TestRecords{};
     const auto text = read_text(path);
     if (!text)
-        return BasicUnexpected(RegistryProblem{text.error().message, {text.error().message}});
+        return BasicUnexpected(
+            RegistryProblem{text.error().message, {text.error().message}, false});
     TestRecords records;
     std::vector<std::string> errors;
     const std::vector<std::string> lines = lines_of(text.value());
@@ -130,15 +217,27 @@ Expected<TestRecords> load_registry(const std::string& repo_path) {
 }
 
 Expected<TestRecords> load_validated_registry(const std::string& repo_path) {
-    AUGUR_TRY(TestRecords records, load_registry(repo_path));
-    if (!validate(repo_path, records).empty())
-        return Unexpected(failed("test registry is invalid"));
+    auto records = read_validated_registry(repo_path);
+    if (!records) return Unexpected(failed(records.error().message));
+    return std::move(records).value();
+}
+
+RegistryExpected<TestRecords> read_validated_registry(const std::string& repo_path) {
+    AUGUR_TRY(TestRecords records, read_registry(repo_path));
+    std::vector<std::string> errors = validate(repo_path, records);
+    if (!errors.empty())
+        return BasicUnexpected(RegistryProblem{"test registry is invalid", std::move(errors)});
     return records;
 }
 
 std::vector<std::string> lint_registry(const std::string& repo_path) {
     const auto records = read_registry(repo_path);
-    return records ? validate(repo_path, records.value()) : records.error().errors;
+    if (!records) return records.error().errors;
+    std::vector<std::string> errors = validate(repo_path, records.value());
+    for (std::string& error : execution_declaration_errors(repo_path, records.value()))
+        errors.push_back(std::move(error));
+    std::sort(errors.begin(), errors.end(), lapilli::text::JsLess{});
+    return errors;
 }
 
 Expected<Done> update_registry(const std::string& repo_path,

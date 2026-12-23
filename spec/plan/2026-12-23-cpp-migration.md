@@ -56,7 +56,7 @@ native/
     model/        台帳・実行記録・計画の形（schema/ と tests/types.ts）
     anatomia/     Anatomia の CLI を呼ぶ所
     planning/     engine・catalog・plan・review-plan
-    ledger/       台帳・実行・記録・束ね・報告・退役・bus・runners・flag・evidence
+    ledger/       台帳・実行・記録・束ね・報告・退役・bus・runners・flag・evidence・実行計画（exec-plan・ingest・seal）
     authoring/    tests plan・author・register・latency
     contracts/    契約の点検・集計・実行時の同期、C++ への差し込み
     mcp/          stdio の JSON-RPC
