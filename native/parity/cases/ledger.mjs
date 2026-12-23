@@ -1,7 +1,9 @@
 // The test registry, runs, reports, flags, evidence and retirement: what Revisor, Concordia and
 // Thaleia call.
 import { chmodSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { augurRoot, record, testId } from "../lib/sandbox.mjs";
 import { closeService, portMask, service } from "../lib/service.mjs";
 
@@ -70,6 +72,19 @@ function aged(box) {
   ] });
 }
 
+/** Two files that only retired tests use, and one that an active test shares. */
+function retiredFiles(box) {
+  const retired = { status: "retired", retiredAt: "2026-01-01T00:00:00.000Z", retiredReason: "inactive" };
+  box.repository({ records: [
+    record(),
+    record({ name: "shared", ...retired }),
+    record({ name: "b", file: "test/old b.test.ts", ...retired }),
+    record({ name: "a", file: "test/old a.test.ts", ...retired }),
+    record({ name: "a too", file: "test/old a.test.ts", ...retired }),
+  ] });
+  for (const name of ["a", "b"]) box.write(`repo/test/old ${name}.test.ts`, "export {};\n");
+}
+
 function flagCase(name, reply) {
   return { name, files: [...ledgerFiles, "requests.json"], teardown: closeService, mask: portMask,
     setup: async (box) => {
@@ -118,6 +133,83 @@ const git = (change) => (box) => {
   box.repository();
   change(box);
 };
+
+/** Runs the usual bundle, accepts it, then flags it with `argv` (a function of the box). */
+function flagSteps(name, replies, argv, { judge = ["--accept", "--by", "neco"], setup = (box) => box.repository(), env } = {}) {
+  return { name, files: [...ledgerFiles, "requests.json"], teardown: closeService, mask: portMask, env,
+    setup: async (box) => {
+      setup(box);
+      box.url = await service(box, replies);
+    },
+    steps: [
+      { argv: ["tests", "run", "--bundle", "all", "--json"] },
+      ...(judge === null ? [] : [{ argv: (box, { previous }) => ["tests", "verdict", (box.runId = JSON.parse(previous).runId), ...judge, "--json"] }]),
+      { argv: (box, { previous }) => ["tests", "flag", (box.runId ??= JSON.parse(previous).runId), ...argv(box)] },
+    ] };
+}
+const LIST = "GET /api/local-prs?view=summary&state=open";
+const VERIFY = (id) => `POST /api/local-prs/${id}/verification`;
+const byNumber = (name, list, number = "#12") => flagSteps(name, { [LIST]: list, [VERIFY("id-12")]: [200, {}] }, (box) => ["--pr", number, "--revisor-url", box.url]);
+
+/** Like service(), for answers that are not JSON. */
+async function rawService(box, status, headers, body) {
+  box.server = createServer((_request, response) => { response.writeHead(status, headers); response.end(body); });
+  await new Promise((done) => box.server.listen(0, "127.0.0.1", done));
+  box.url = `http://127.0.0.1:${box.server.address().port}`;
+}
+const flagRaw = (name, ...reply) => ({ ...flagSteps(name, {}, (box) => ["--pr", "12", "--revisor-url", box.url]), setup: async (box) => { box.repository(); await rawService(box, ...reply); } });
+
+const SCENARIO = "GET /api/projects/pf%2Fproject/ux-design/scenarios/scenario%201/workspace";
+const EVIDENCE = "POST /api/projects/pf%2Fproject/ux-design/scenarios/scenario%201/evidence";
+const WORKSPACE = [200, { workspace: { scenario: { revision: 7 }, useCases: [{ id: "other", revision: 1 }, { id: "use-1", revision: 3 }] } }];
+/** Two tests with UX references, run once; then `argv` publishes. `mapping` replaces praeforma.json. */
+function evidenceSteps(name, replies, argvs, mapping) {
+  return { name, files: [...ledgerFiles, "requests.json"], teardown: closeService, mask: portMask,
+    setup: async (box) => {
+      box.repository({ records: [
+        record({ uxRefs: ["UX-Z", "UX-1", "UX-A"] }),
+        command("command fails", ["sh", "-c", "echo 失敗 >&2; exit 1"], { uxRefs: ["UX-1", "UX-S"] }),
+        command("no references", ["true"]),
+      ] });
+      box.url = await service(box, replies);
+      box.write("repo/.augur/praeforma.json", mapping ?? { baseUrl: `${box.url}/`, projectId: "pf/project", sourceProjectKey: "Cc", scenarios: { "UX-1": { scenarioId: "scenario 1", useCaseId: "use-1" }, "UX-S": { scenarioId: "scenario 1", useCaseId: null } } });
+    },
+    steps: [
+      { argv: ["tests", "run", "--bundle", "all", "--json"] },
+      ...argvs.map((argv) => ({ argv: (box, { previous }) => ["tests", argv[0], (box.runId ??= JSON.parse(previous).runId), ...argv.slice(1)] })),
+    ] };
+}
+const badMapping = (name, mapping) => evidenceSteps(`evidence with ${name}`, {}, [["evidence"]], mapping);
+
+/** The usual repository with one contract on a TypeScript function that is not called. */
+function scriptContracts(box) {
+  box.repository();
+  box.write("repo/augur.inject.json", { service: "geo", include: ["src/**/*.ts"] });
+  box.write("repo/src/area.ts", "export function area(size: number): number {\n  return size * size;\n}\n");
+  box.write("repo/contracts/area.contract.ts", "export default { pre: (size: number) => size >= 0 };\n");
+  box.write("repo/augur.contracts.json", { version: 1, contracts: [{ id: "C-1", criterion: "C-1 area: 負の大きさは無い", symbol: "area", file: "src/area.ts", module: "contracts/area.contract.ts" }] });
+}
+
+/** Seeds runs.sqlite with stored runs, then runs `argv`. */
+const stored = (name, argv, runs) => verb(name, argv, { setup: (box) => {
+  box.repository();
+  const database = new DatabaseSync(join(box.data, "runs.sqlite"));
+  database.exec("CREATE TABLE runs (run_id TEXT PRIMARY KEY, repository TEXT NOT NULL, started_at TEXT NOT NULL, data TEXT NOT NULL)");
+  for (const run of runs(box)) database.prepare("INSERT INTO runs VALUES (?, ?, ?, ?)").run(run.runId, run.repository, run.startedAt, JSON.stringify(run));
+  database.close();
+} });
+const seededRun = (box, overrides = {}) => ({
+  runId: "r-1", repository: "Example/Repo", repoPath: box.repo, headSha: "abc", branch: null,
+  bundle: { kind: "all", selector: null, testIds: [PASSING, "t-gone"], reason: { [PASSING]: "all", "t-gone": "all" } },
+  bus: "local", startedAt: "2026-01-05T00:00:00.000Z", finishedAt: "2026-01-05T00:00:01.000Z", durationMs: 1000,
+  results: [{ testId: PASSING, status: "passed", durationMs: 1.5 }, { testId: "t-gone", status: "skipped", durationMs: 0 }],
+  summary: { total: 2, passed: 1, failed: 0, skipped: 1, error: 0 }, status: "passed", ...overrides,
+});
+const seededRuns = (box) => [
+  seededRun(box),
+  seededRun(box, { runId: "r-2", headSha: "def", status: "failed", startedAt: "2026-01-06T00:00:00.000Z" }),
+  seededRun(box, { runId: "r-3", repository: "Example/Other", startedAt: "2026-01-06T00:00:00.000Z" }),
+];
 
 export default [
   verb("list json", ["list", "--json"], { setup: mixed }),
@@ -207,6 +299,9 @@ export default [
   verb("run vitest without the test", ["run", "--bundle", "all", "--json"], { setup: vitest([record(), record({ name: "" + "長い名前".repeat(300) })], assertions([...Array.from({ length: 11 }, (_, index) => ({ ancestorTitles: ["other", ""], title: `test ${index}`, status: "passed" })), { status: "passed" }])) }),
   verb("run vitest by a name prefix", ["run", "--bundle", "all", "--json"], { setup: vitest([record({ name: "suite" })], assertions([{ fullName: "suite works", status: "todo" }])) }),
   verb("run vitest failure without messages", ["run", "--bundle", "all", "--json"], { setup: vitest([record(), record({ name: "odd" }), record({ name: "from file" })], { exit: 1, ...assertions([{ fullName: "suite works", status: "failed", failureMessages: [] }, { fullName: "odd", status: "exploded", failureMessages: [1, "real"] }, { fullName: "from file", status: "failed" }], { message: "the file broke" }) }) }),
+  verb("run vitest messages cut inside an emoji", ["run", "--bundle", "all", "--json"], { setup: vitest([record()], { exit: 1, ...assertions([{ fullName: "suite works", status: "failed", failureMessages: ["cut \ud83d", "\ude00 rest"] }]) }) }),
+  verb("run vitest messages cut inside an emoji among other output", ["run", "--bundle", "all", "--json"], { setup: vitest([record()], { exit: 1, raw: `boot\n${JSON.stringify({ testResults: [{ name: "test/example.test.ts", assertionResults: [{ fullName: "suite works", status: "failed", failureMessages: ["cut \ud83d"] }] }] })}` }) }),
+  verb("run names cut inside an emoji", ["run", "--bundle", "all", "--json"], { setup: vitest([record({ name: "cut \ud83d" }), command("argument \ud83d", ["node", "-e", "process.stderr.write(process.argv[1]); process.exit(1)", "x\ud83dy"])], assertions([{ fullName: "cut \ud83d", status: "passed" }])) }),
   verb("run a whole file", ["run", "--bundle", "all", "--json"], { setup: vitest([FILE_LEVEL], assertions([{ fullName: "a", status: "passed", duration: 0.1 }, { fullName: "b", status: "skipped", duration: 0.2 }])) }),
   verb("run a whole file with failures", ["run", "--bundle", "all", "--json"], { setup: vitest([FILE_LEVEL], { exit: 1, ...assertions([{ fullName: "a", status: "failed", failureMessages: ["one"] }, { fullName: "b", status: "broken", failureMessages: ["two"] }, { fullName: "c", status: "passed" }]) }) }),
   verb("run a whole file with broken assertions only", ["run", "--bundle", "all", "--json"], { setup: vitest([FILE_LEVEL], { exit: 1, ...assertions([{ fullName: "b", status: "broken" }, { fullName: "c" }]) }) }),
@@ -273,6 +368,72 @@ export default [
   flagCase("flag unsupported by Revisor", [404, { error: "not found" }]),
   flagCase("flag rejected by Revisor", [409, { error: "head moved" }]),
   flagCase("flag when Revisor breaks", [500, { error: "boom" }]),
+  byNumber("flag by number", [200, [{ number: 11, id: "id-11" }, null, { number: 12, id: "id-12" }]]),
+  byNumber("flag by number in a wrapped list", [200, { items: [{ reviewNumber: "012", id: "id-12" }] }], "rv#12"),
+  byNumber("flag by number in a label", [200, { data: [{ number: null, label: null, displayId: "PR # Rv#12: x", id: "id-12" }] }], "Rv#12"),
+  byNumber("flag by a number without an id", [200, { pullRequests: [{ sequence: 12, id: 12 }, { number: 12, id: "id-12" }] }]),
+  byNumber("flag by an unknown number", [200, { items: [] }]),
+  byNumber("flag by number when the list fails", [503, {}]),
+  flagSteps("flag escapes the pull request", { [VERIFY("a%2Fb%20%E3%81%82")]: [200, {}] }, (box) => ["--pr", "a/b あ", "--revisor-url", `${box.url}/`]),
+  flagSteps("flag carries the note", { [VERIFY("12")]: [200, {}] }, (box) => ["--pr", "12", "--revisor-url", box.url, "--json"], { judge: ["--accept", "--by", "neco", "--note", "確認した"] }),
+  flagSteps("flag refused with a code and a message", { [VERIFY("12")]: [404, { error: { code: "not_found", message: "no such PR" } }] }, (box) => ["--pr", "12", "--revisor-url", box.url]),
+  flagSteps("flag refused with a code", { [VERIFY("12")]: [409, { error: { code: "head_mismatch" } }] }, (box) => ["--pr", "12", "--revisor-url", box.url]),
+  flagSteps("flag refused with a message", { [VERIFY("12")]: [400, { error: { message: "bad" } }] }, (box) => ["--pr", "12", "--revisor-url", box.url]),
+  flagRaw("flag answered by a page", 404, { "content-type": "text/plain" }, "Not Found"),
+  flagRaw("flag answered with nothing", 409, {}, ""),
+  flagRaw("flag answered with a broken document", 400, { "content-type": "application/json" }, "\ufeff {\"error\": "),
+  flagSteps("flag without a verdict", {}, (box) => ["--pr", "12", "--revisor-url", box.url], { judge: null }),
+  flagSteps("flag after a rejection", {}, (box) => ["--pr", "12", "--revisor-url", box.url], { judge: ["--reject", "--by", "neco"] }),
+  flagSteps("flag a failed run", {}, (box) => ["--pr", "12", "--revisor-url", box.url], { setup: mixed }),
+  flagSteps("flag with nobody listening", {}, () => ["--pr", "12", "--revisor-url", "http://127.0.0.1:9", "--json"]),
+  flagSteps("flag by number with nobody listening", {}, () => ["--pr", "#12", "--json"], { env: { AUGUR_REVISOR_URL: "http://127.0.0.1:9" } }),
+  flagSteps("flag to something that is not a URL", {}, () => ["--pr", "12", "--revisor-url", "nowhere"]),
+  flagSteps("flag to a URL with credentials", {}, () => ["--pr", "12", "--revisor-url", "http://user:pw@127.0.0.1:9"]),
+  evidenceSteps("evidence published once", { [SCENARIO]: WORKSPACE, [EVIDENCE]: [201, { evidence: { id: "e-1" } }] }, [["evidence", "--json"], ["evidence"], ["report", "--markdown"], ["report"]]),
+  evidenceSteps("evidence rehearsed", { [SCENARIO]: WORKSPACE }, [["evidence", "--dry-run"], ["evidence", "--dry-run", "--json"]]),
+  evidenceSteps("evidence without a scenario", { [SCENARIO]: [404, { error: "gone" }] }, [["evidence"]]),
+  evidenceSteps("evidence refused", { [SCENARIO]: WORKSPACE, [EVIDENCE]: [403, { error: "not allowed" }] }, [["evidence", "--json"]]),
+  evidenceSteps("evidence without an id", { [SCENARIO]: WORKSPACE, [EVIDENCE]: [200, { evidence: null }] }, [["evidence", "--json"]]),
+  evidenceSteps("evidence for a use case that is gone", { [SCENARIO]: [200, { workspace: { scenario: { revision: 7 }, useCases: [] } }], [EVIDENCE]: [201, { evidence: { id: "e-1" } }] }, [["evidence", "--json"]]),
+  ...[["no workspace", {}], ["a null answer", null], ["a null workspace", { workspace: null }], ["no scenario", { workspace: { useCases: [] } }], ["a null scenario", { workspace: { scenario: null } }], ["no use cases", { workspace: { scenario: { revision: 1 } } }], ["a fractional revision", { workspace: { scenario: { revision: 1.5 }, useCases: [] } }]]
+    .map(([name, answer]) => evidenceSteps(`evidence answered with ${name}`, { [SCENARIO]: [200, answer] }, [["evidence", "--json"]])),
+  badMapping("a mapping that is not JSON", "{"),
+  badMapping("a mapping of the wrong type", []),
+  badMapping("an empty mapping", {}),
+  badMapping("a mapping full of mistakes", { baseUrl: "nowhere", projectId: "", sourceProjectKey: 1, scenarios: { a: { scenarioId: "", useCaseId: 2, x: 1, y: 2 }, b: "c", d: { useCaseId: null } }, extra: true }),
+  evidenceSteps("evidence for another repository", {}, [["evidence", "--repo", "../empty"]]),
+  { ...evidenceSteps("evidence without a mapping", {}, [["evidence"]]), setup: (box) => box.repository() },
+  stored("runs of a repository", ["runs", "--repo", "Example/Repo", "--json"], seededRuns),
+  stored("runs of a head", ["runs", "--head", "abc"], seededRuns),
+  stored("runs since a time", ["runs", "--since", "2026-01-05T12:00:00.000Z"], seededRuns),
+  stored("runs since something else", ["runs", "--since", "yesterday"], seededRuns),
+  stored("runs of an unknown status", ["runs", "--status", "zzz"], seededRuns),
+  stored("report with evidence and a missing entry", ["report", "r-1"], (box) => [seededRun(box, { unresolvedUxRefs: ["UX-1", "UX-2"], verdict: { decision: "reject", by: "x", at: "2026-01-06T00:00:00.000Z" } })]),
+  stored("report in markdown with evidence", ["report", "r-1", "--markdown"], (box) => [seededRun(box, { evidence: [] })]),
+  stored("report of a repository that is gone", ["report", "r-1"], (box) => [seededRun(box, { repoPath: join(box.root, "gone") })]),
+  stored("verdict keeps the fields in order", ["verdict", "r-1", "--accept", "--by", "neco", "--json"], (box) => [seededRun(box, { flag: { target: "revisor", pullRequestId: "1", at: "2026-01-06T00:00:00.000Z", outcome: "ok" } })]),
+  { name: "handover of report and flag when the contracts are TypeScript", handover: true, setup: async (box) => { scriptContracts(box); box.url = await service(box, { [VERIFY("12")]: [200, {}] }); }, files: ["data", "requests.json"], teardown: closeService, mask: portMask, steps: [
+    { argv: ["tests", "run", "--bundle", "all", "--json"] },
+    { argv: (box, { previous }) => ["tests", "verdict", (box.runId = JSON.parse(previous).runId), "--accept", "--by", "neco", "--json"] },
+    { argv: (box) => ["tests", "report", box.runId] },
+    { argv: (box) => ["tests", "flag", box.runId, "--pr", "12", "--revisor-url", box.url] },
+  ] },
+  verb("report in two formats", ["report", "r-1", "--json", "--markdown"]),
+  verb("report without a run", ["report"]),
+  { name: "report names the antipatterns", setup: (box) => box.repository({ records: [record({ elegantiaRefs: ["AP01", "AP02"] })] }), steps: [
+    { argv: ["tests", "run", "--bundle", "all", "--json"] },
+    { argv: (box, context) => ["tests", "report", runIdOf(box, context)] },
+  ] },
+  verb("verdict without a name", ["verdict", "r-nope", "--accept"]),
+  stored("verdict with an empty name", ["verdict", "r-1", "--accept", "--by", ""], seededRuns),
+  verb("sweep now", ["sweep", "--json"], { setup: aged }),
+  verb("sweep at something else", ["sweep", "--now", "tomorrow"], { setup: aged }),
+  verb("sweep without configuration", ["sweep", "--repo", "../empty"]),
+  verb("revive text", ["revive", testId("test/example.test.ts", "long gone")], { setup: aged }),
+  verb("revive an unknown test", ["revive", "t-nope"]),
+  verb("prune a retired file", ["prune", "--apply", "--json"], { setup: retiredFiles, files: ["repo/.augur/tests.jsonl", "repo/test"] }),
+  verb("prune preview of a retired file", ["prune"], { setup: retiredFiles, files: ["repo/.augur/tests.jsonl", "repo/test"] }),
+  verb("prune a file that is already gone", ["prune", "--apply"], { setup: (box) => { retiredFiles(box); rmSync(join(box.repo, "test", "old b.test.ts")); }, files: ["repo/.augur/tests.jsonl", "repo/test"] }),
   verb("flag without a pull request", ["flag", "r-nope"]),
   verb("evidence of an unknown run", ["evidence", "r-nope"]),
 ];

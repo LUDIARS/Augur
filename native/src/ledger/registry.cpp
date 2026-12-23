@@ -5,6 +5,7 @@
 #include "support/files.hpp"
 #include "support/ids.hpp"
 #include "support/js_parse.hpp"
+#include "support/js_text.hpp"
 
 #include "lapilli/text.hpp"
 
@@ -77,7 +78,7 @@ Expected<Done> write_registry(const std::string& repo_path, const TestRecords& r
     }
     sort_by_id(parsed);
     std::string body;
-    for (const Json& record : parsed) body += lapilli::json::stringify(record) + "\n";
+    for (const Json& record : parsed) body += stringify(record) + "\n";
     return replace_text(registry_path(repo_path), body);
 }
 
@@ -89,7 +90,7 @@ std::string registry_path(const std::string& repo_path) {
 
 std::string test_id(const std::string& repository, const std::string& file,
                     const std::string& name) {
-    return "t-" + sha1_hex(repository + "\n" + file + "\n" + name).substr(0, 12);
+    return "t-" + sha1_hex(to_well_formed(repository + "\n" + file + "\n" + name)).substr(0, 12);
 }
 
 RegistryExpected<TestRecords> read_registry(const std::string& repo_path) {
@@ -105,7 +106,7 @@ RegistryExpected<TestRecords> read_registry(const std::string& repo_path) {
         if (lapilli::text::js_trim(lines[index]).empty()) continue;
         const std::string line = "line " + std::to_string(index + 1) + ":";
         std::string why;
-        const auto value = js_parse(lines[index], &why);
+        const auto value = js_parse(lines[index], &why, LoneSurrogates::keep);
         if (!value) {
             errors.push_back(line + " invalid JSON: " + why);
             continue;

@@ -1,7 +1,8 @@
 augur_add_unit(ledger
-  SOURCES bundle.cpp bus.cpp commands.cpp git.cpp operations.cpp registry.cpp retirement.cpp run.cpp
-    run_store.cpp runners.cpp vitest.cpp
-  LINK augur_model augur_anatomia augur_contracts lapilli::sqlite)
+  SOURCES bundle.cpp bus.cpp commands.cpp evidence.cpp flag.cpp git.cpp http.cpp operations.cpp
+    registry.cpp report.cpp retirement.cpp run.cpp run_store.cpp runners.cpp vitest.cpp
+  LINK augur_model augur_anatomia augur_contracts lapilli::sqlite Lapilli::net)
+augur_add_test(ledger operations)
 augur_add_test(ledger registry)
 augur_add_test(ledger run_store)
 augur_add_test(ledger runners)
