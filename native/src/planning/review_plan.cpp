@@ -45,6 +45,7 @@ const zod::Schema& request_schema() {
                                      {"changedFiles", number()},
                                      {"changedLines", number()},
                                      {"docsOnly", boolean()},
+                                     {"dependencyOnly", flag},
                                      {"touchesSpec", flag},
                                      {"runtimeSurfaces", texts}});
         const auto pull_request =
@@ -74,6 +75,7 @@ struct ReviewRequest {
     std::string changed_files;
     std::string changed_lines;
     bool docs_only = false;
+    bool dependency_only = false;
     std::vector<std::string> surfaces; // 動くものに関わるものだけ
     std::vector<TestCase> test_cases;
     std::vector<std::string> stage_ids;
@@ -101,6 +103,7 @@ Expected<ReviewRequest> parse_request(std::string_view text) {
     out.changed_files = number_text(profile.at("changedFiles"));
     out.changed_lines = number_text(profile.at("changedLines"));
     out.docs_only = profile.at("docsOnly").get<bool>();
+    out.dependency_only = profile.value("dependencyOnly", false);
     for (const Json& surface : profile.at("runtimeSurfaces"))
         if (contains(runtime_surfaces, surface.get<std::string>()))
             out.surfaces.push_back(surface.get<std::string>());
@@ -181,11 +184,15 @@ Expected<Json> review_plan(std::string_view text) {
         propose("anatomia_code_analysis", false,
                 "実行コードを含まない変更 (" + (kinds.empty() ? "なし" : kinds) +
                     ") なので、コード解析が報告できる対象がありません");
-        const bool relevant = security_relevant(plan);
-        propose("security_review", relevant,
-                relevant
-                    ? "実行コードを含まない変更ですが、計画が security 観点の確認を挙げています"
-                    : "実行されるコードが動いていないため攻撃面が変化しません");
+        // lock ファイルは generated に分かれるが、上げれば配るコードが入れ替わる。kinds からは
+        // 分からないので、脆弱性の点検を行うかは頼む側に任せる
+        if (!request.dependency_only) {
+            const bool relevant = security_relevant(plan);
+            propose("security_review", relevant,
+                    relevant
+                        ? "実行コードを含まない変更ですが、計画が security 観点の確認を挙げています"
+                        : "実行されるコードが動いていないため攻撃面が変化しません");
+        }
     }
     return Json{{"stages", stages}, {"testCases", select_cases(request, executable)}};
 }
