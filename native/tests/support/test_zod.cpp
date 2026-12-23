@@ -54,3 +54,33 @@ LAPILLI_TEST("CLI に出す文は最初の 1 件") {
     LAPILLI_CHECK_EQ(parsed.error().message, std::string("a.1.id: Required"));
     LAPILLI_CHECK_EQ(parsed.error().exit_code, 1);
 }
+
+// 正解は Node で同じ schema を通した ZodError#message から、空白と改行を除いたもの
+LAPILLI_TEST("問題の一覧の欄と並びは zod と同じ") {
+    using namespace zod;
+    const auto schema =
+        object({{"a", string()->min(2)->max(3)->starts_with("x")},
+                {"b", number()->int_()->positive()->max(5)},
+                {"c", enum_({"p", "q"})},
+                {"d", enum_({"p", "q"})},
+                {"e", literal(1)},
+                {"f", literal(1)},
+                {"g", array(string(), 1)},
+                {"h", array(string(), std::nullopt, std::nullopt, 2)},
+                {"i", string()->url()},
+                {"j", string()->datetime()},
+                {"k", refine(
+                          string()->regex([](const std::string&) { return false; }),
+                          [](const Json&) { return false; }, "no")},
+                {"l", discriminated_union("t", {{"m", object({{"t", literal("m")}})}})},
+                {"m", boolean()}})
+            ->strict();
+    const Json value = augur::js_parse(R"({"a":"y","b":-1.5,"c":"z","d":1,"e":2,"g":[],
+        "h":["1","2","3"],"i":"u","j":"t","k":"k","l":{"t":"n"},"z":0})")
+                           .value();
+    LAPILLI_CHECK_EQ(
+        lapilli::json::stringify(
+            augur::js_parse(error_message(safe_parse(*schema, &value).issues)).value()),
+        std::string(
+            R"json([{"code":"too_small","minimum":2,"type":"string","inclusive":true,"exact":false,"message":"String must contain at least 2 character(s)","path":["a"]},{"code":"invalid_string","validation":{"startsWith":"x"},"message":"Invalid input: must start with \"x\"","path":["a"]},{"code":"invalid_type","expected":"integer","received":"float","message":"Expected integer, received float","path":["b"]},{"code":"too_small","minimum":0,"type":"number","inclusive":false,"exact":false,"message":"Number must be greater than 0","path":["b"]},{"received":"z","code":"invalid_enum_value","options":["p","q"],"path":["c"],"message":"Invalid enum value. Expected 'p' | 'q', received 'z'"},{"expected":"'p' | 'q'","received":"number","code":"invalid_type","path":["d"],"message":"Expected 'p' | 'q', received number"},{"received":2,"code":"invalid_literal","expected":1,"path":["e"],"message":"Invalid literal value, expected 1"},{"code":"invalid_literal","expected":1,"path":["f"],"message":"Invalid literal value, expected 1"},{"code":"too_small","minimum":1,"type":"array","inclusive":true,"exact":false,"message":"Array must contain at least 1 element(s)","path":["g"]},{"code":"too_big","maximum":2,"type":"array","inclusive":true,"exact":true,"message":"Array must contain exactly 2 element(s)","path":["h"]},{"validation":"url","code":"invalid_string","message":"Invalid url","path":["i"]},{"code":"invalid_string","validation":"datetime","message":"Invalid datetime","path":["j"]},{"validation":"regex","code":"invalid_string","message":"Invalid","path":["k"]},{"code":"custom","message":"no","path":["k"]},{"code":"invalid_union_discriminator","options":["m"],"path":["l","t"],"message":"Invalid discriminator value. Expected 'm'"},{"code":"invalid_type","expected":"boolean","received":"undefined","path":["m"],"message":"Required"},{"code":"unrecognized_keys","keys":["z"],"path":[],"message":"Unrecognized key(s) in object: 'z'"}])json"));
+}

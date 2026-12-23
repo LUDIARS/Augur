@@ -72,9 +72,7 @@ Expected<std::vector<RunResult>> run_tests(const Bundle& bundle, const std::stri
                    tests.timeout_ms};
     std::map<std::string, RunResult> by_id;
     for (const auto& [runner, members] : groups) {
-        const auto configured = tests.runners.find(runner);
-        const RunnerConfig config =
-            configured == tests.runners.end() ? RunnerConfig{} : configured->second;
+        const RunnerConfig config = tests.runners.get_copy(runner).value_or(RunnerConfig{});
         for (const RunnerCall& call : build_calls(runner, members, config)) {
             input.argv = call.argv;
             const Millis started = now();

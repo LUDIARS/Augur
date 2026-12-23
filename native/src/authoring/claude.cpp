@@ -231,7 +231,7 @@ Expected<std::string> generate_with_claude(const ClaudeRequest& request,
     const auto raw = js_parse(output, &why, LoneSurrogates::keep);
     if (!raw) return rejected("Claude returned invalid JSON: " + why);
     const auto envelope = parse_with(envelope_schema(), *raw);
-    if (!envelope) return rejected(zod_error_message(envelope.error().issues, *raw));
+    if (!envelope) return rejected(zod::error_message(envelope.error().issues));
     Answer answer;
     if (envelope->contains("body"))
         answer.body = text_of(*envelope, "body");

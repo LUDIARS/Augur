@@ -211,6 +211,8 @@ const seededRuns = (box) => [
   seededRun(box, { runId: "r-3", repository: "Example/Other", startedAt: "2026-01-06T00:00:00.000Z" }),
 ];
 
+export const ported = true; // every case below matches in the C++ edition; CI checks it
+
 export default [
   verb("list json", ["list", "--json"], { setup: mixed }),
   verb("list text", ["list"], { setup: mixed }),

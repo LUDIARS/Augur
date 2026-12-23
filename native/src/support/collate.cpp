@@ -1,7 +1,5 @@
 #include "support/collate.hpp"
 
-#include "lapilli/text.hpp"
-
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -14,26 +12,23 @@ namespace {
 constexpr std::string_view order =
     " _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$0123456789abcdefghijklmnopqrstuvwxyz";
 
-constexpr std::array<std::uint8_t, 128> weights = [] {
-    std::array<std::uint8_t, 128> table{};
+// UTF-8 の 1 バイトごとの第 1 段の重み。制御文字は空白より前、ASCII 以外はどの英字よりも後ろ
+constexpr std::array<int, 256> weights = [] {
+    std::array<int, 256> table{};
+    for (std::size_t byte = 0; byte < table.size(); ++byte)
+        table[byte] = static_cast<int>(byte < 0x80 ? byte : byte + 0x100);
     for (std::size_t i = 0; i < order.size(); ++i) {
         const char c = order[i];
-        table[static_cast<unsigned char>(c)] = static_cast<std::uint8_t>(i + 1);
-        if (c >= 'a' && c <= 'z')
-            table[static_cast<unsigned char>(c - 'a' + 'A')] = static_cast<std::uint8_t>(i + 1);
+        const int weight = 0x80 + static_cast<int>(i);
+        table[static_cast<unsigned char>(c)] = weight;
+        if (c >= 'a' && c <= 'z') table[static_cast<unsigned char>(c - 'a' + 'A')] = weight;
     }
     return table;
 }();
 
-bool printable_ascii(std::string_view text) {
-    return std::all_of(text.begin(), text.end(), [](char c) { return c >= ' ' && c <= '~'; });
-}
-
 } // namespace
 
 int locale_compare(std::string_view left, std::string_view right) {
-    if (!printable_ascii(left) || !printable_ascii(right))
-        return lapilli::text::js_compare(left, right);
     const std::size_t shared = std::min(left.size(), right.size());
     for (std::size_t i = 0; i < shared; ++i) {
         const int difference = weights[static_cast<unsigned char>(left[i])] -

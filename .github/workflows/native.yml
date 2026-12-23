@@ -69,3 +69,10 @@ jobs:
           cmake --preset verify || exit /b 1
           cmake --build --preset verify --parallel 4 -- -k 0 || exit /b 1
           ctest --preset verify || exit /b 1
+      # The recorded output comes from Linux, so on Windows both editions run here.
+      - name: Compare with the Node edition
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          node parity/run.mjs --record --ported
+          node parity/run.mjs --native build/verify/src/app/augur.exe --ported

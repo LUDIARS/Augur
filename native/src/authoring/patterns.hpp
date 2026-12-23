@@ -40,14 +40,7 @@ std::string number_text(double value); // String(n)
 std::string text_of(const Json& object, const char* key);
 std::vector<std::string> texts_of(const Json& object, const char* key);
 
-// read_json と同じ。対にならないサロゲートを捨てない
-Expected<Json> read_exact_json(const std::string& path);
 // 数字だけのキーを、JS のオブジェクトと同じく数の順で先に並べる
 Json reorder_keys(const Json& value);
-
-// ZodError#message (問題の一覧を 2 字下げの JSON にしたもの)。input は検査した値で、
-// "received" に元の値を入れるのに使う。support/zod
-// は文面だけを持つので、ほかの欄は文面と欄の名前から戻す
-std::string zod_error_message(const std::vector<zod::Issue>& issues, const Json& input);
 
 } // namespace augur::authoring

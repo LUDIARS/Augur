@@ -54,8 +54,8 @@ ElegantiaSource fetch_antipatterns(const Expected<std::string>& base_url, const 
     if (!value) return broken("invalid", "returned invalid JSON: " + why);
     const zod::Result parsed = zod::safe_parse(answer_schema(), &*value);
     if (!parsed.success())
-        return broken("invalid", "broke the antipattern contract: " +
-                                     zod_error_message(parsed.issues, *value));
+        return broken("invalid",
+                      "broke the antipattern contract: " + zod::error_message(parsed.issues));
     ElegantiaSource out{"ok", std::nullopt, *base_url,
                         parsed.data->at("items").get<std::vector<Json>>()};
     std::stable_sort(out.items.begin(), out.items.end(), [](const Json& left, const Json& right) {

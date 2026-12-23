@@ -194,15 +194,9 @@ Json brief_for(const Candidate& candidate, const TestRecords& registry) {
 
 } // namespace
 
-Expected<Layout> load_layout(const std::string& repo_path, const TestsConfig& config) {
-    // TestsConfig::runners は名前の順なので、書いた順の最初はファイルから読む
-    AUGUR_TRY(const Json raw,
-              read_json(resolve_path(resolve_path(repo_path), ".augur/tests.config.json")));
-    Layout layout{config.new_test_path, {}};
-    if (const auto runners = raw.find("runners");
-        runners != raw.end() && runners->is_object() && !runners->empty())
-        layout.first_runner = runners->begin().key();
-    return layout;
+Layout layout_of(const TestsConfig& config) {
+    return {config.new_test_path,
+            config.runners.empty() ? std::string() : config.runners.begin()->first};
 }
 
 std::string describe_budget(const Json& budget) {
