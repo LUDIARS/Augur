@@ -175,19 +175,34 @@ Expected<ExclusiveLock> ExclusiveLock::acquire(std::string path, std::chrono::mi
             std::fclose(handle);
             return ExclusiveLock(std::move(path));
         }
-        if (errno != EEXIST) return io_failure(last_error(), "open", path);
+        const std::error_code refused = last_error();
+#ifdef _WIN32
+        // 前の持ち主が消している途中のファイルは、消え終わるまで EACCES になる。少し待てば取れる
+        const bool leaving = refused == std::errc::permission_denied;
+#else
+        const bool leaving = false;
+#endif
+        if (refused != std::errc::file_exists && !leaving) return io_failure(refused, "open", path);
         std::error_code error;
         const auto written = fs::last_write_time(file, error);
         if (!error && fs::file_time_type::clock::now() - written > stale) fs::remove(file, error);
-        if (std::chrono::steady_clock::now() >= deadline) return Unexpected(std::move(busy));
+        if (std::chrono::steady_clock::now() >= deadline) {
+            if (leaving) return io_failure(refused, "open", path);
+            return Unexpected(std::move(busy));
+        }
         std::this_thread::sleep_for(retry);
     }
 }
 
 ExclusiveLock::~ExclusiveLock() {
     if (path_.empty()) return;
-    std::error_code ignored;
-    fs::remove(to_path(path_), ignored);
+    // Windows では、ほかのプログラムが開いている間は消せない。残すと、次の人が 30 秒待つことになる
+    for (int i = 0; i < 100; ++i) {
+        std::error_code error;
+        fs::remove(to_path(path_), error);
+        if (!error) return;
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
 }
 
 } // namespace augur
