@@ -5,6 +5,8 @@ include_guard(GLOBAL)
 function(augur_configure target)
   target_link_libraries(${target} PUBLIC ludiars_cxx_usage PRIVATE ludiars_cxx_warnings)
   target_include_directories(${target} PUBLIC "${PROJECT_SOURCE_DIR}/src")
+  # The CRT marks fopen and the like deprecated in favor of its own _s variants.
+  target_compile_definitions(${target} PRIVATE "$<$<PLATFORM_ID:Windows>:_CRT_SECURE_NO_WARNINGS>")
   ludiars_cxx_mark_warnings_compliant(${target})
   lorica_harden_target(${target})
 endfunction()

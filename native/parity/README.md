@@ -14,6 +14,7 @@ node native/parity/run.mjs --record    # 記録を作り直す (Node 版を直�
 - C++ 版が Node 版に渡すと、必ず一致してしまう。そこで渡すことを止めて (`AUGUR_NO_HANDOVER`) 動かす。渡すこと自体を確かめる事例だけ
   `handover: true` を付ける。
 - 記録は手で直さない。
+- 部の事例が全部一致したら、その `cases/<部>.mjs` に `export const ported = true;` を書く。CI は `--ported` で、書いてある部だけを確かめる。
 
 ## 許す違い
 
@@ -23,3 +24,4 @@ node native/parity/run.mjs --record    # 記録を作り直す (Node 版を直�
 |---|---|
 | Node 版が SQLite を開くたびに標準エラーへ出す `ExperimentalWarning` が無い | `node:sqlite` の知らせで、C++ 版には出すものが無い。`normalize.mjs` が消す |
 | 子プロセスの出力の、塊の境目にかかった文字が化けない | Node 版は塊ごとに文字へ直すので、運が悪いと U+FFFD になる |
+| 標準入力を最後まで読むテストのコマンドが、時間切れにならずに終わる | Node 版は子の標準入力を開いたままにする。C++ 版は空の標準入力を渡す |

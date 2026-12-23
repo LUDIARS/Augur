@@ -26,7 +26,7 @@ ctest --preset ninja-dev
 - 2 つ目のプリセットからは `-DFETCHCONTENT_SOURCE_DIR_BOOST=$PWD/build/ninja-dev/_deps/boost-src` で、Boost を取り直さずに済む。
 - clang のサニタイザの実行時が無い所では `CC=gcc CXX=g++ cmake --preset asan-ubsan`。
 
-Linux で確認済み。**Windows ではまだビルドしていない。**
+CI (`.github/workflows/native.yml`) が、固定した SQLite で Linux と Windows のビルドと試験を行う。
 
 ## Node 版との突き合わせ
 

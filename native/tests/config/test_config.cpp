@@ -57,9 +57,10 @@ LAPILLI_TEST("Augur の設定: 相対パスは Augur のフォルダから、手
     std::filesystem::create_directories(augur::to_path(folder.path + "/data"));
     folder.write("data/repositories.json", R"({"c/d":"../elsewhere"})");
     const auto config = augur::load_config(folder.path).value();
-    LAPILLI_CHECK_EQ(config.data_dir, folder.path + "/data");
+    LAPILLI_CHECK_EQ(config.data_dir, augur::resolve_path(folder.path, "data"));
     LAPILLI_CHECK_EQ(*config.repositories.get("a/b"), folder.path);
-    LAPILLI_CHECK_EQ(*config.repositories.get("c/d"), folder.path + "/elsewhere");
+    LAPILLI_CHECK_EQ(*config.repositories.get("c/d"),
+                     augur::resolve_path(folder.path, "elsewhere"));
     LAPILLI_CHECK_EQ(augur::resolve_bus(config, "local", {}).value().command.size(),
                      std::size_t{0});
     LAPILLI_CHECK_EQ(augur::resolve_bus(config, "x", {}).error().message,
