@@ -1,0 +1,48 @@
+#pragma once
+// Anatomia の CLI (<Anatomia>/bin/anatomia.mjs) を呼ぶ所。ここ以外から Anatomia を起動しない。
+// Anatomia 側も C++ へ移行中なので、入口が変わったら直すのはこの 1 か所にする。
+#include "support/error.hpp"
+
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace augur {
+
+struct Anatomia {
+    std::string directory; // AUGUR_ANATOMIA_DIR、無ければ Augur の隣
+
+    static Anatomia locate(const std::string& home);
+
+    // 返すのは schema を通した JSON。知らない項目も残す (分析の内容から番号を作る所があるため)
+    [[nodiscard]] Expected<zod::Json> pr_review(
+        const std::string& repo_path, const std::optional<std::string>& base = std::nullopt) const;
+    [[nodiscard]] Expected<zod::Json> domains_program(const std::string& repo_path) const;
+    [[nodiscard]] Expected<zod::Json> entrypoints(const std::string& repo_path) const;
+    [[nodiscard]] Expected<zod::Json> where(const std::string& task,
+                                            const std::string& repo_path) const;
+    [[nodiscard]] Expected<std::vector<zod::Json>> find(const std::string& name,
+                                                        const std::string& repo_path) const;
+    // depth 段まで呼び出し元をたどる。anchor の順
+    [[nodiscard]] Expected<std::vector<zod::Json>> callers(const std::string& name,
+                                                           const std::string& repo_path,
+                                                           int depth) const;
+    // anchors のどれかを呼んでいる anchor (anchors 自身は除く)。重複なしで UTF-16 の順
+    [[nodiscard]] Expected<std::vector<std::string>> collect_callers(
+        const std::string& repo_path, const std::vector<std::string>& anchors, int depth) const;
+
+    [[nodiscard]] Expected<zod::Json> run(const std::vector<std::string>& arguments) const;
+};
+
+struct PrImpact {
+    zod::Json analysis;
+    std::vector<std::string> changed_anchors, impacted_anchors;
+};
+Expected<PrImpact> analyze_pr(const Anatomia& anatomia, const std::string& repo_path,
+                              const std::optional<std::string>& base, int caller_depth);
+
+zod::SchemaPtr pr_review_schema();
+// diff.anchors の added と changed。重複なしで UTF-16 の順
+std::vector<std::string> changed_anchors(const zod::Json& review);
+
+} // namespace augur

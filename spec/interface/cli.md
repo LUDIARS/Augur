@@ -12,6 +12,8 @@ The engine boundary from the [Implementation Design](../implementation-design.md
 
 Other tools invoke Augur as `node <augurFolder>/bin/augur.mjs <subcommand>`, with no shell and no `PATH` assumption — the same shape Revisor already uses for `bin/anatomia.mjs`. The shim resolves `dist/cli/main.js` when a build is present, and otherwise imports `src/cli/main.ts`; when that import fails because Node before 22.18 does not strip types without the flag, it re-executes **itself** via `process.execPath` with `--experimental-strip-types`. The re-executed entry is the shim and not `src/cli/main.ts`, which only exports `main` — running the module directly would invoke nothing and exit `0` with no plan.
 
+During the [C++ migration](../plan/2026-12-23-cpp-migration.md) the shim described above is `bin/augur-node.mjs`, and `bin/augur.mjs` only chooses an edition: a command listed in `bin/native.json` runs in the C++ executable (`bin/augur`, `augur.exe` on Windows) when that file exists, and every other command runs in `bin/augur-node.mjs`. `AUGUR_ENGINE=node` sends every command to the Node edition. Callers keep invoking `bin/augur.mjs`; arguments, streams and exit codes pass through unchanged.
+
 `package.json` also exposes it as the `augur` bin for local installs.
 
 ## Commands

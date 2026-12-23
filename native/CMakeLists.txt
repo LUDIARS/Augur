@@ -1,0 +1,37 @@
+cmake_minimum_required(VERSION 3.24)
+
+# clang everywhere (clang-cl on Windows), as in Anatomia native. CC / CXX or a toolchain file win.
+if(NOT CMAKE_TOOLCHAIN_FILE AND NOT DEFINED ENV{CMAKE_TOOLCHAIN_FILE} AND NOT DEFINED ENV{CXX} AND NOT CMAKE_CXX_COMPILER)
+  if(CMAKE_HOST_WIN32)
+    find_program(CMAKE_C_COMPILER NAMES clang-cl REQUIRED)
+    find_program(CMAKE_CXX_COMPILER NAMES clang-cl REQUIRED)
+  else()
+    find_program(CMAKE_C_COMPILER NAMES clang-18 clang REQUIRED)
+    find_program(CMAKE_CXX_COMPILER NAMES clang++-18 clang++ REQUIRED)
+  endif()
+endif()
+
+project(augur_native VERSION 0.1.0 LANGUAGES C CXX)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(LUDIARS_CXX_STANDARD 23 CACHE STRING "C++ standard for the baseline")
+if(WIN32)
+  set(LUDIARS_CXX_MSVC_CONFORMANCE ON)
+endif()
+include(cmake/LudiarsCxxBaseline.cmake)
+include(cmake/AugurTargets.cmake)
+include(cmake/dependencies.cmake)
+include(CTest)
+
+# One CMakeLists.txt per unit, so units can grow without touching this file.
+add_subdirectory(src/support)
+add_subdirectory(src/config)
+add_subdirectory(src/model)
+add_subdirectory(src/anatomia)
+add_subdirectory(src/planning)
+add_subdirectory(src/contracts)
+add_subdirectory(src/ledger)
+add_subdirectory(src/authoring)
+add_subdirectory(src/mcp)
+add_subdirectory(src/app)
+
+ludiars_cxx_check_targets(PREFIX augur_ MODE WARNING)
