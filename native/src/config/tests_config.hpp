@@ -22,9 +22,12 @@ using Buses = lapilli::OrderedMap<std::string, BusConfig>;
 struct RunnerConfig {
     std::optional<std::vector<std::string>> command;
     std::optional<std::string> selector_flag;
+    // schema を通した全体 (知らない項目も残る)。実行計画の定義の digest に入る
+    zod::Json value = zod::Json::object();
 };
 
 struct TestsConfig {
+    int version = 1; // 2 は、台帳に実行宣言があるときに要る
     std::string repository;
     std::string default_bus;
     Buses buses;
@@ -54,6 +57,10 @@ struct TestsConfig {
 
 zod::SchemaPtr bus_config_schema();
 Buses read_buses(const zod::Json& value); // schema を通ったもの
+// schema を通った形 ({ type, command?, env })
+zod::Json bus_json(const BusConfig& bus);
+// 読んだ JSON を検査して組み立てる (testsConfigSchema.parse)
+Expected<TestsConfig> parse_tests_config(const zod::Json& raw);
 Expected<TestsConfig> load_tests_config(std::string_view repo_path);
 
 } // namespace augur

@@ -62,18 +62,6 @@ std::string type_message(const std::string& expected, const std::string& receive
     return received == "undefined" ? "Required" : "Expected " + expected + ", received " + received;
 }
 
-Json issue_objects(const std::vector<Issue>& issues) {
-    Json list = Json::array();
-    for (const Issue& issue : issues) {
-        Json item = issue.fields;
-        if (issue.message_first) item["message"] = issue.message;
-        item["path"] = issue.path;
-        if (!issue.message_first) item["message"] = issue.message;
-        list.push_back(std::move(item));
-    }
-    return list;
-}
-
 void invalid_type(Context& ctx, const std::string& expected, const Json* value) {
     const std::string received = parsed_type(value);
     ctx.add_located(type_message(expected, received),
@@ -251,27 +239,37 @@ private:
     std::vector<std::pair<std::string, SchemaPtr>> options_;
 };
 
+// ZodIssue 1 件。message の位置は Issue::message_first のとおり
+Json issue_json(const Issue& issue) {
+    Json item = issue.fields;
+    if (issue.message_first) item["message"] = issue.message;
+    item["path"] = issue.path;
+    if (!issue.message_first) item["message"] = issue.message;
+    return item;
+}
+
 class UnionSchema : public Schema {
 public:
     explicit UnionSchema(std::vector<SchemaPtr> options) : options_(std::move(options)) {}
     std::optional<Json> parse(const Json* value, Context& ctx) const override {
-        std::vector<Context> failures;
+        // ZodUnion: 問題の無い最初の選択肢、無ければ検査だけ落ちた (dirty) 最初の選択肢
         std::optional<std::pair<Context, std::optional<Json>>> dirty;
+        Json errors = Json::array();
         for (const SchemaPtr& option : options_) {
             Context child(ctx.path());
             auto out = option->parse(value, child);
             if (child.issues().empty()) return out;
             if (!child.aborted() && !dirty) dirty.emplace(child, out);
-            failures.push_back(std::move(child));
+            Json issues = Json::array();
+            for (const Issue& issue : child.issues()) issues.push_back(issue_json(issue));
+            errors.push_back(Json{{"issues", std::move(issues)}, {"name", "ZodError"}});
         }
         if (dirty) {
             ctx.append(dirty->first);
             return dirty->second;
         }
-        Json errors = Json::array();
-        for (const Context& failure : failures)
-            errors.push_back({{"issues", issue_objects(failure.issues())}, {"name", "ZodError"}});
-        ctx.add_located("Invalid input", {{"code", "invalid_union"}, {"unionErrors", errors}});
+        ctx.add_located("Invalid input",
+                        {{"code", "invalid_union"}, {"unionErrors", std::move(errors)}});
         ctx.abort();
         return std::nullopt;
     }
@@ -341,7 +339,9 @@ private:
 } // namespace
 
 std::string error_message(const std::vector<Issue>& issues) {
-    return stringify(issue_objects(issues), 2);
+    Json list = Json::array();
+    for (const Issue& issue : issues) list.push_back(issue_json(issue));
+    return stringify(list, 2);
 }
 
 std::string parsed_type(const Json* value) {

@@ -1,6 +1,7 @@
 // The test registry, runs, reports, flags, evidence and retirement: what Revisor, Concordia and
 // Thaleia call.
-import { chmodSync, readFileSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { chmodSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -302,6 +303,131 @@ const seededRuns = (box) => [
   seededRun(box, { runId: "r-3", repository: "Example/Other", startedAt: "2026-01-06T00:00:00.000Z" }),
 ];
 
+// --- tests exec-plan / ingest / seal (spec/interface/execution-plan.md) ---
+
+const SETUP = testId("test/command.txt", "start db");
+const CLEANUP = testId("test/command.txt", "stop db");
+const USES_DB = testId("test/command.txt", "uses db");
+const FAILING = testId("test/example.test.ts", "suite fails");
+const DB = (mode = "shared") => ({ id: "db", mode, scope: "host" });
+const NOOP = ["node", "-e", ""];
+const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+
+/** A version 2 ledger with every kind of execution declaration: a setup, its cleanup, tests that need it. */
+const orchestrated = () => [
+  record({ isolation: "declared" }),
+  record({ name: "suite fails", isolation: "declared" }),
+  record({ name: "selected", selector: "suite works", anchors: ["anchor-b"] }),
+  record({ name: "candidate", status: "candidate", file: "test/other.test.ts" }),
+  command("start db", NOOP, { role: "setup", resources: [DB("exclusive")], cost: { expectedMs: 4000 } }),
+  command("stop db", NOOP, { role: "cleanup", cleanupOf: SETUP }),
+  command("uses db", NOOP, { requires: [SETUP], resources: [DB(), { id: "cache", mode: "shared", scope: "worktree" }], isolation: "declared", cost: { cpu: 2, ramMb: 512, expectedMs: 1500 }, environment: { profile: "linux-ci" } }),
+  command("migrates db", NOOP, { requires: [USES_DB, SETUP], resources: [DB("exclusive")], cost: { cpu: 8, gpu: 1 }, tags: ["slow", "bus:bad name", "bus:local"] }),
+  command("on its own", NOOP, { domains: { business: ["billing"], program: ["shared:tools"] } }),
+  command("retired", NOOP, { status: "retired", retiredAt: "2026-01-01T00:00:00.000Z", retiredReason: "old" }),
+];
+const POLICY = {
+  schema: "revisor.test-policy/1",
+  resources: [{ id: "db", scope: "host", modes: ["shared", "exclusive"] }, { id: "cache", scope: "worktree", modes: ["shared"] }],
+  environments: [{ profile: "linux-ci", os: "linux", arch: "x64" }],
+  cost: { default: { expectedMs: 30000 }, max: { cpu: 4, ramMb: 256 } },
+};
+
+/** A version 2 repository and a subject that names its head; `subject` overrides fields of the subject file. */
+function planned(box, { records = orchestrated(), subject = {}, ...config } = {}) {
+  box.repository({ version: 2, records, ...config });
+  box.write("repo/test/other.test.ts", "export {};\n");
+  box.commit("planned");
+  writeSubject(box, subject);
+}
+function writeSubject(box, overrides = {}) {
+  box.write("subject.json", { prHeadSha: box.git("rev-parse", "HEAD"), baseSha: "b".repeat(40), treeHash: box.git("rev-parse", "HEAD^{tree}"), ...overrides });
+}
+/** Stored runs of `results` ([testId, status, durationMs] per run, oldest first). */
+function history(box, runs) {
+  const database = new DatabaseSync(join(box.data, "runs.sqlite"));
+  database.exec("CREATE TABLE runs (run_id TEXT PRIMARY KEY, repository TEXT NOT NULL, started_at TEXT NOT NULL, data TEXT NOT NULL)");
+  for (const [index, results] of runs.entries()) {
+    const startedAt = `2026-01-${String(Math.floor(index / 2) + 3).padStart(2, "0")}T00:00:00.000Z`;
+    const run = seededRun(box, { runId: `r-${String(index).padStart(3, "0")}`, startedAt, finishedAt: startedAt,
+      results: results.map(([id, status, durationMs]) => ({ testId: id, status, durationMs })) });
+    database.prepare("INSERT INTO runs VALUES (?, ?, ?, ?)").run(run.runId, run.repository, run.startedAt, JSON.stringify(run));
+  }
+  database.close();
+}
+const SUBJECT = ["--subject", "../subject.json"];
+const plan = (name, argv, extra = {}) => verb(`exec-plan ${name}`, ["exec-plan", ...argv], { setup: (box) => planned(box), files: ["data"], ...extra });
+const planOf = (name, records, argv = ["--bundle", "all", ...SUBJECT, "--json"], extra = {}) => plan(name, argv, { setup: (box) => planned(box, { records }), ...extra });
+/** A launch argv holds the sandbox's path, so the digest over it differs from run to run. */
+const digestMask = [[/("planDigest\\?": \\?")[0-9a-f]{64}/g, "$1<DIGEST>"]];
+
+const PLANNED = ["tests", "exec-plan", "--bundle", "all", ...SUBJECT, "--json"];
+const VITEST_OUT = JSON.stringify({ testResults: [{ name: "test/example.test.ts", status: "failed", assertionResults: [
+  { fullName: "suite works", status: "passed", duration: 12.5 },
+  { fullName: "suite fails", status: "failed", duration: 0, failureMessages: ["AssertionError: 期待 1 to be 2"] },
+] }] });
+/**
+ * Writes the plan the previous step printed and one outcome per node into `out/`, as Revisor's
+ * executor would. `shape(node, plan, index)` gives what differs from a clean exit; null leaves the node out.
+ */
+function report(box, previous, shape = () => ({})) {
+  const issued = JSON.parse(previous);
+  const recent = Math.floor(Date.now() / 1000) * 1000 - 300000;
+  box.write("plan.json", previous);
+  mkdirSync(join(box.root, "out"), { recursive: true });
+  for (const [index, node] of issued.nodes.entries()) {
+    const given = shape(node, issued, index);
+    if (given === null) continue;
+    const { out = node.runner === "vitest" ? VITEST_OUT : "", err = "", ...rest } = given;
+    box.write(`out/logs/${node.nodeId}.stdout`, out);
+    box.write(`out/logs/${node.nodeId}.stderr`, err);
+    const log = (kind, text) => ({ file: `logs/${node.nodeId}.${kind}`, sha256: sha256(text), size: Buffer.byteLength(text) });
+    box.write(`out/${String(index).padStart(2, "0")}-${node.role}.json`, {
+      schema: "revisor.node-outcome/1", executionPlanId: issued.executionPlanId, planDigest: issued.planDigest, nodeId: node.nodeId,
+      nodeRunId: `nr-${index}`, generation: 1, termination: "exited", exitCode: node.runner === "vitest" ? 1 : 0,
+      // Recent, or the run cache drops the sealed record as too old the moment it is stored.
+      startedAt: new Date(recent + index * 1000).toISOString(), finishedAt: new Date(recent + 10250 + index * 1000).toISOString(),
+      treeHashAtStart: issued.subject.treeHash, treeHashAtEnd: issued.subject.treeHash.toUpperCase(),
+      environment: { os: "linux", arch: "x64", profile: "linux-ci", host: "ci-1" },
+      stdout: log("stdout", out), stderr: log("stderr", err), ...rest,
+    });
+  }
+  return issued;
+}
+const firstOutcome = (issued) => `out/00-${issued.nodes[0].role}.json`;
+const outcomeOf = (issued, role, runner) => `../out/${String(issued.nodes.findIndex((node) => node.role === role && node.runner === runner)).padStart(2, "0")}-${role}.json`;
+/** Plans, lets `shape` report the nodes, then reads the outcome of the first node with `role` and `runner`. */
+const ingest = (name, shape, { role = "test", runner = "command", setup = (box) => planned(box), argv, mask } = {}) => ({
+  name: `ingest ${name}`, setup, mask, steps: [
+    { argv: PLANNED },
+    { argv: (box, { previous }) => {
+      const issued = report(box, previous, shape);
+      return argv?.(box, issued) ?? ["tests", "ingest", "--plan", "../plan.json", "--outcome", outcomeOf(issued, role, runner), "--json"];
+    } },
+  ],
+});
+const only = (role, runner, given) => (node) => (node.role === role && node.runner === runner ? given : {});
+/** Plans, lets `shape` report the nodes, seals, then runs `after` (each a function of the box) on the record. */
+const seal = (name, shape, { after = [], setup = (box) => planned(box), prepare = () => {}, argv = ["--json"], files = [...ledgerFiles] } = {}) => ({
+  name: `seal ${name}`, setup, files, steps: [
+    { argv: PLANNED },
+    { argv: (box, { previous }) => { prepare(box, report(box, previous, shape)); return ["tests", "seal", "--plan", "../plan.json", "--outcomes", "../out", ...argv]; } },
+    ...after.map((step, index) => ({ argv: (box, { previous }) => { if (index === 0) box.runId = JSON.parse(previous).runId; return ["tests", ...step(box)]; } })),
+  ],
+});
+const cyclic = () => {
+  const a = testId("test/command.txt", "a"), b = testId("test/command.txt", "b"), c = testId("test/command.txt", "c");
+  return [command("a", NOOP, { requires: [b] }), command("b", NOOP, { requires: [c] }), command("c", NOOP, { requires: [a] }), command("d", NOOP, { requires: [a] })];
+};
+const badDeclarations = () => [
+  record({ requires: ["t-nowhere", testId("test/command.txt", "retired"), CLEANUP] }),
+  command("start db", NOOP, { role: "setup", cleanupOf: SETUP }),
+  command("stop db", NOOP, { role: "cleanup", cleanupOf: USES_DB, requires: [SETUP] }),
+  command("uses db", NOOP, { cleanupOf: SETUP }),
+  command("stops nothing", NOOP, { role: "cleanup" }),
+  command("retired", NOOP, { status: "retired", retiredAt: "2026-01-01T00:00:00.000Z", retiredReason: "old" }),
+  ...cyclic(),
+];
 export const ported = true; // every case below matches in the C++ edition; CI checks it
 
 export default [
@@ -562,4 +688,186 @@ export default [
   } }), handover: true },
   verb("flag without a pull request", ["flag", "r-nope"]),
   verb("evidence of an unknown run", ["evidence", "r-nope"]),
+  // exec-plan: what Revisor launches. Nothing is launched here.
+  verb("exec-plan of the usual ledger", ["exec-plan", "--bundle", "all", ...SUBJECT, "--json"], { setup: (box) => { box.repository(); writeSubject(box); } }),
+  plan("of every declaration", ["--bundle", "all", ...SUBJECT]),
+  plan("under a host policy", ["--bundle", "all", ...SUBJECT, "--policy", "../policy.json", "--json"], { setup: (box) => { planned(box); box.write("policy.json", POLICY); } }),
+  plan("under an empty host policy", ["--bundle", "domain:feature", ...SUBJECT, "--policy", "../policy.json"], { setup: (box) => { planned(box); box.write("policy.json", { schema: "revisor.test-policy/1" }); } }),
+  plan("of two bundles", ["--bundle", "domain:feature", "--bundle", `ids:${USES_DB},${PASSING}`, "--bundle", "domain:billing", ...SUBJECT, "--json"]),
+  plan("of one test with a prerequisite", ["--bundle", `ids:${testId("test/command.txt", "migrates db")}`, ...SUBJECT, "--json"]),
+  plan("of nothing", ["--bundle", "domain:nowhere", ...SUBJECT, "--json"]),
+  plan("of nothing but a setup", ["--bundle", `ids:${SETUP},${CLEANUP}`, ...SUBJECT]),
+  plan("of a retired test", ["--bundle", `ids:${testId("test/command.txt", "retired")}`, ...SUBJECT, "--json"]),
+  plan("with a history", ["--bundle", "all", ...SUBJECT, "--json"], { setup: (box) => {
+    planned(box);
+    const steady = (status = "passed", ms = 40) => [[PASSING, status, ms], [USES_DB, "passed", 900], [SETUP, "passed", 0], [testId("test/command.txt", "on its own"), "passed", 5]];
+    history(box, [
+      [...steady(), [FAILING, "passed", 30], [testId("test/command.txt", "migrates db"), "passed", 70]],
+      [...steady("passed", 60), [FAILING, "failed", 10], [testId("test/command.txt", "migrates db"), "failed", 80]],
+      [...steady("passed", 20), [FAILING, "passed", 50], [testId("test/command.txt", "migrates db"), "passed", 90], [testId("test/example.test.ts", "selected"), "skipped", 1]],
+      [...steady(), [FAILING, "error", 0], [testId("test/command.txt", "migrates db"), "passed", 100], ["t-elsewhere", "failed", 1]],
+      [...steady("passed", 0), [FAILING, "passed", 70], [testId("test/command.txt", "migrates db"), "passed", 110], [testId("test/example.test.ts", "candidate"), "passed", 3]],
+      [[testId("test/example.test.ts", "candidate"), "passed", 3], [testId("test/example.test.ts", "selected"), "error", 9]],
+      [[testId("test/example.test.ts", "candidate"), "passed", 4]],
+    ]);
+  } }),
+  plan("against the same base", ["--bundle", "all", ...SUBJECT, "--base-ledger", ".augur/tests.jsonl", "--base-config", ".augur/tests.config.json", "--changed-anchors", "../anchors.json", "--changed-paths", "../paths.json", "--json"], { setup: (box) => {
+    planned(box);
+    box.write("anchors.json", ["anchor-b", "nowhere"]);
+    box.write("paths.json", [".\\test\\other.test.ts", "./test/command.txt"]);
+    history(box, Array.from({ length: 4 }, () => orchestrated().map((item) => [item.id, "passed", 25])));
+  } }),
+  plan("against a base that differs", ["--bundle", "all", ...SUBJECT, "--base-ledger", "../base.jsonl", "--base-config", "../base.json", "--changed-anchors", "../anchors.json", "--json"], { setup: (box) => {
+    planned(box, { buses: { remote: { type: "wrapper", command: ["ssh", "host", "{cmd}"], env: ["SSH_AUTH_SOCK"] } }, records: orchestrated().map((item) => (item.name === "on its own" ? { ...item, tags: ["bus:remote"] } : item)) });
+    const base = orchestrated().map((item) => ({
+      "uses db": { ...item, cost: { cpu: 1 } },
+      "suite fails": { ...item, isolation: "unknown", requires: [3, null, "t-x"] },
+      "selected": { ...item, selector: null, runs: 99, extra: true },
+      "migrates db": { ...item, requires: [SETUP, USES_DB], tags: [1, "bus:local"] },
+    })[item.name] ?? item).filter((item) => item.name !== "start db");
+    box.write("base.jsonl", ["not json", "[1]", "null", JSON.stringify({ id: 3 }), "", ...base.map((item) => JSON.stringify(item)), ""].join("\r\n"));
+    box.write("base.json", { ...JSON.parse(box.read("repo/.augur/tests.config.json")), version: 1, buses: { remote: { type: "wrapper", command: ["ssh", "other", "{cmd}"] } } });
+    box.write("anchors.json", []);
+    history(box, Array.from({ length: 3 }, () => orchestrated().map((item) => [item.id, "passed", 25])));
+  }, mask: digestMask }),
+  plan("against a base with another timeout", ["--bundle", "domain:feature", ...SUBJECT, "--base-ledger", ".augur/tests.jsonl", "--base-config", "../base.json"], { setup: (box) => { planned(box); box.write("base.json", { ...JSON.parse(box.read("repo/.augur/tests.config.json")), timeoutMs: 1 }); } }),
+  plan("against a base without its configuration", ["--bundle", "domain:feature", ...SUBJECT, "--base-ledger", ".augur/tests.jsonl"]),
+  plan("against a base with a broken configuration", ["--bundle", "domain:feature", ...SUBJECT, "--base-ledger", ".augur/tests.jsonl", "--base-config", "../base.json"], { setup: (box) => { planned(box); box.write("base.json", { version: 9 }); } }),
+  plan("on another bus", ["--bundle", "all", ...SUBJECT, "--bus", "remote", "--json"], { setup: (box) => planned(box, { buses: { remote: { type: "wrapper", command: ["sh", "-c", "cd {cwd_posix} && {cmd}", "{cwd}"], env: ["SSH_AUTH_SOCK", "AUGUR_SECRET", "PATH"] } } }), mask: digestMask }),
+  plan("on an unknown bus", ["--bundle", "all", ...SUBJECT, "--bus", "nowhere", "--json"]),
+  plan("for a pull request", ["--bundle", "pr:main", ...SUBJECT, "--json"], { setup: (box) => { changed(box); box.testsConfig({ version: 2, impact: { callerDepth: 1 } }); box.commit("v2"); writeSubject(box); }, files: ["data", "Anatomia/calls.jsonl"] }),
+  plan("for a pull request Anatomia cannot read", ["--bundle", "pr", ...SUBJECT, "--json"], { setup: (box) => { planned(box); box.anatomia({}); } }),
+  plan("of a ledger that says version 1", ["--bundle", "all", ...SUBJECT, "--json"], { setup: (box) => planned(box, { version: 1 }) }),
+  plan("of a configuration from the future", ["--bundle", "all", ...SUBJECT, "--json"], { setup: (box) => planned(box, { version: 3, timeoutMs: "soon" }) }),
+  plan("without configuration", ["--repo", "../empty", "--bundle", "all", ...SUBJECT, "--json"]),
+  plan("of a broken ledger", ["--bundle", "all", ...SUBJECT, "--json"], { setup: (box) => { brokenLedger(box); writeSubject(box); } }),
+  plan("of a ledger with a duplicate", ["--bundle", "all", ...SUBJECT, "--json"], { setup: (box) => { box.repository({ records: [record(), record()] }); writeSubject(box); } }),
+  planOf("of a cycle", cyclic()),
+  planOf("of a cycle, as text", cyclic(), ["--bundle", "all", ...SUBJECT]),
+  planOf("with an unregistered prerequisite", [record({ requires: ["t-nowhere"] })]),
+  planOf("with a retired prerequisite", [record({ requires: [testId("test/command.txt", "retired")] }), command("retired", NOOP, { status: "retired" })]),
+  planOf("that requires a cleanup", [record({ requires: [CLEANUP] }), command("start db", NOOP, { role: "setup" }), command("stop db", NOOP, { role: "cleanup", cleanupOf: SETUP })]),
+  planOf("with a cleanup of a test", [record({ requires: [USES_DB] }), command("uses db", NOOP), command("stop db", NOOP, { role: "cleanup", cleanupOf: USES_DB })]),
+  planOf("with a cleanup that requires", [record({ requires: [SETUP] }), command("start db", NOOP, { role: "setup" }), command("stop db", NOOP, { role: "cleanup", cleanupOf: SETUP, requires: [SETUP] })]),
+  planOf("with a test that cleans up", [record({ cleanupOf: SETUP }), command("start db", NOOP, { role: "setup" })]),
+  planOf("with a cleanup of nothing", [record(), command("stop db", NOOP, { role: "cleanup" }), command("stops nowhere", NOOP, { role: "cleanup", cleanupOf: "t-nowhere" })]),
+  planOf("with a command test without a command", [record(), { ...command("no argv", NOOP), command: [] }]),
+  plan("with a resource the host lacks", ["--bundle", "all", ...SUBJECT, "--policy", "../policy.json", "--json"], { setup: (box) => { planned(box); box.write("policy.json", { ...POLICY, resources: [{ id: "db", scope: "host", modes: ["shared"] }] }); } }),
+  plan("with a resource of another scope", ["--bundle", "all", ...SUBJECT, "--policy", "../policy.json", "--json"], { setup: (box) => { planned(box); box.write("policy.json", { ...POLICY, resources: [{ id: "db", scope: "service", modes: ["shared", "exclusive"] }] }); } }),
+  plan("with an environment the host lacks", ["--bundle", "all", ...SUBJECT, "--policy", "../policy.json", "--json"], { setup: (box) => { planned(box); box.write("policy.json", { ...POLICY, environments: [] }); } }),
+  plan("under a policy of another version", ["--bundle", "all", ...SUBJECT, "--policy", "../policy.json", "--json"], { setup: (box) => { planned(box); box.write("policy.json", { schema: "revisor.test-policy/2" }); } }),
+  plan("under a malformed policy", ["--bundle", "all", ...SUBJECT, "--policy", "../policy.json", "--json"], { setup: (box) => { planned(box); box.write("policy.json", { schema: "policy", resources: [{ id: "", scope: "x", modes: [] }], environments: [{ cloud: 1 }], cost: { default: { cpu: 0, expectedMs: 1.5 }, max: { gpu: -1 } }, extra: 1 }); } }),
+  plan("under a policy that is not JSON", ["--bundle", "all", ...SUBJECT, "--policy", "../policy.json"], { setup: (box) => { planned(box); box.write("policy.json", "{"); } }),
+  plan("at another head", ["--bundle", "all", ...SUBJECT, "--json"], { setup: (box) => planned(box, { subject: { prHeadSha: "A".repeat(40) } }) }),
+  plan("at the same head in upper case", ["--bundle", "domain:billing", ...SUBJECT], { setup: (box) => { planned(box); writeSubject(box, { prHeadSha: box.git("rev-parse", "HEAD").toUpperCase() }); } }),
+  plan("outside git", ["--bundle", "all", ...SUBJECT, "--json"], { setup: (box) => { planned(box); rmSync(join(box.repo, ".git"), { recursive: true }); } }),
+  plan("with a malformed subject", ["--bundle", "all", ...SUBJECT, "--json"], { setup: (box) => planned(box, { subject: { prHeadSha: "abc", baseSha: 1, treeHash: undefined, extra: true } }) }),
+  plan("with a subject that is not an object", ["--bundle", "all", ...SUBJECT], { setup: (box) => { planned(box); box.write("subject.json", "[]"); } }),
+  plan("without a subject file", ["--bundle", "all", "--subject", "../nowhere.json", "--json"]),
+  plan("without a subject", ["--bundle", "all", "--json"]),
+  plan("without a bundle", [...SUBJECT]),
+  plan("with a malformed bundle", ["--bundle", "everything", ...SUBJECT, "--json"]),
+  plan("with an unknown option", ["--bundle", "all", ...SUBJECT, "--cached", "--json"]),
+  plan("with a missing base ledger", ["--bundle", "all", ...SUBJECT, "--base-ledger", "../nowhere.jsonl", "--json"]),
+  plan("with a base configuration that cannot be read", ["--bundle", "all", ...SUBJECT, "--base-config", "../subject.json/x", "--json"]),
+  plan("with changed anchors that are not strings", ["--bundle", "all", ...SUBJECT, "--changed-anchors", "../list.json", "--json"], { setup: (box) => { planned(box); box.write("list.json", ["a", 1]); } }),
+  plan("with changed paths that are not a list", ["--bundle", "all", ...SUBJECT, "--changed-paths", "../list.json"], { setup: (box) => { planned(box); box.write("list.json", { a: 1 }); } }),
+  ...[["1", "1"], ["as a decimal", " 1.0 "], ["in hexadecimal", "0x1"], ["2", "2"], ["that is not a number", "one"], ["that is empty", ""], ["with an exponent", "1e3"], ["that is infinite", "-Infinity"], ["that is a fraction", ".5"]]
+    .map(([name, value]) => plan(`in schema ${name}`, ["--bundle", "domain:billing", ...SUBJECT, "--plan-schema", value, "--json"])),
+
+  // ingest: one node's outcome → its tests' results.
+  ingest("a clean exit", () => ({})),
+  ingest("a vitest node", () => ({}), { runner: "vitest" }),
+  ingest("a vitest node as text", () => ({}), { runner: "vitest", argv: (_box, issued) => ["tests", "ingest", "--plan", "../plan.json", "--outcome", outcomeOf(issued, "test", "vitest")] }),
+  ingest("a vitest node that reports one test", only("test", "vitest", { out: JSON.stringify({ testResults: [{ name: "/elsewhere/test/example.test.ts", assertionResults: [{ fullName: "suite works", status: "passed" }] }] }), exitCode: 0 }), { runner: "vitest" }),
+  ingest("a vitest node that printed no report", only("test", "vitest", { out: "boom 😀\n", err: "trace\n", exitCode: 2 }), { runner: "vitest" }),
+  ingest("a failing exit", only("test", "command", { exitCode: 3, err: "失敗 😀\n", out: "\xff\xfe" })),
+  ingest("a setup", () => ({}), { role: "setup" }),
+  ingest("a node that was not started", only("test", "command", { termination: "not_started", blockedBy: ["n-000000000000"], exitCode: undefined, stdout: undefined, stderr: undefined, treeHashAtStart: undefined, treeHashAtEnd: undefined })),
+  ingest("a node that was not started, without a blocker", only("test", "command", { termination: "not_started", exitCode: null, nodeRunId: null })),
+  ingest("a cancelled node", only("test", "command", { termination: "cancelled", blockedBy: ["x"] })),
+  ingest("a node that could not be launched", only("test", "command", { termination: "launch_failed" })),
+  ingest("a node that timed out", only("test", "command", { termination: "timed_out", exitCode: null })),
+  ingest("a node that timed out on another tree", only("test", "command", { termination: "timed_out", treeHashAtEnd: "c".repeat(40) })),
+  ingest("a node that printed too much", only("test", "command", { termination: "output_overflow" })),
+  ingest("a node that printed too much without tree hashes", only("test", "command", { termination: "output_overflow", treeHashAtStart: undefined })),
+  ingest("a termination from the future", only("test", "command", { termination: "evaporated", treeHashAtStart: undefined })),
+  ingest("a node that ran on another tree", only("test", "command", { treeHashAtStart: "c".repeat(40) })),
+  ingest("a node that ran without tree hashes", only("test", "command", { treeHashAtEnd: undefined })),
+  ...[["on another system", { os: "darwin", arch: "x64", profile: "linux-ci" }], ["on another processor", { os: "linux", arch: 64, profile: "linux-ci" }], ["with another profile", { os: "linux", arch: "x64" }], ["that does not say where it ran", undefined]]
+    .map(([name, environment]) => ({ name: `ingest a node ${name}, under a policy`, setup: (box) => { planned(box); box.write("policy.json", POLICY); }, steps: [
+      { argv: [...PLANNED, "--policy", "../policy.json"] },
+      { argv: (box, { previous }) => { const issued = report(box, previous, (node) => (node.testIds.includes(USES_DB) ? { environment } : {})); const at = issued.nodes.findIndex((node) => node.testIds.includes(USES_DB)); return ["tests", "ingest", "--plan", "../plan.json", "--outcome", `../out/${String(at).padStart(2, "0")}-test.json`, "--json"]; } },
+    ] })),
+  ingest("an exit without a code", only("test", "command", { exitCode: null })),
+  ingest("an exit without logs", only("test", "command", { stderr: undefined })),
+  ingest("a log that changed", (node) => { return node.role === "test" && node.runner === "command" ? { stdout: { file: `logs/${node.nodeId}.stdout`, sha256: sha256("other"), size: 0 } } : {}; }),
+  ingest("a log of another size", (node) => (node.role === "test" && node.runner === "command" ? { stderr: { file: `logs/${node.nodeId}.stderr`, sha256: sha256(""), size: 1 } } : {})),
+  ingest("a log that is gone", only("test", "command", { stdout: { file: "logs/nowhere.stdout", sha256: sha256(""), size: 0 } })),
+  ingest("a log outside the outcomes", only("test", "command", { stdout: { file: "../plan.json", sha256: sha256(""), size: 0 } })),
+  ingest("a log by its absolute path", (node) => (node.role === "test" && node.runner === "command" ? { stdout: { file: `/logs/${node.nodeId}.stdout`, sha256: sha256(""), size: 0 } } : {})),
+  ingest("an outcome of another plan", only("test", "command", { planDigest: "0".repeat(64) })),
+  ingest("an outcome of another issue of the plan", only("test", "command", { executionPlanId: "xp_20260101T000000_0000" })),
+  ingest("an outcome of an unknown node", only("test", "command", { nodeId: "n-000000000000" })),
+  ingest("an outcome of another version", only("test", "command", { schema: "revisor.node-outcome/2" })),
+  ingest("a malformed outcome", only("test", "command", { schema: "outcome", generation: -1, termination: "", exitCode: 1.5, blockedBy: "x", startedAt: "yesterday", stdout: { file: "", sha256: "abc", size: -1, extra: 1 }, environment: { os: 1, kernel: "6" }, extra: { kept: true } })),
+  ingest("an outcome that is not JSON", () => ({}), { argv: (box) => { box.write("out/bad.json", "{"); return ["tests", "ingest", "--plan", "../plan.json", "--outcome", "../out/bad.json", "--json"]; } }),
+  ingest("an outcome that is missing", () => ({}), { argv: () => ["tests", "ingest", "--plan", "../plan.json", "--outcome", "../out/nowhere.json", "--json"] }),
+  ingest("with a plan that is missing", () => ({}), { argv: (_box, issued) => ["tests", "ingest", "--plan", "../nowhere.json", "--outcome", outcomeOf(issued, "test", "command"), "--json"] }),
+  ingest("with a plan that was edited", () => ({}), { argv: (box, issued) => { box.write("plan.json", { ...issued, requiredTestIds: [] }); return ["tests", "ingest", "--plan", "../plan.json", "--outcome", outcomeOf(issued, "test", "command"), "--json"]; } }),
+  ingest("with a plan of another version", () => ({}), { argv: (box, issued) => { box.write("plan.json", { ...issued, schema: "augur.execution-plan/2" }); return ["tests", "ingest", "--plan", "../plan.json", "--outcome", outcomeOf(issued, "test", "command"), "--json"]; } }),
+  ...[["null", "null"], ["a list", "[1]"], ["without a schema", "{}"], ["with a null schema", '{"schema":null}'], ["with a schema that is a list", '{"schema":[1,null,["a"],{}]}'], ["with a schema that is a number", '{"schema":1e21}']]
+    .map(([name, text]) => ingest(`with a plan that is ${name}`, () => ({}), { argv: (box, issued) => { box.write("plan.json", text); return ["tests", "ingest", "--plan", "../plan.json", "--outcome", outcomeOf(issued, "test", "command")]; } })),
+  ingest("with a plan that does not fit the schema", () => ({}), { argv: (box, issued) => {
+    box.write("plan.json", { ...issued, executionPlanId: "p", createdAt: "now", planDigest: "x", bundles: [], extra: 1, ordering: { policy: "other" },
+      nodes: [{ ...issued.nodes[0], nodeId: "n-1", order: -1, testIds: [], cost: { ...issued.nodes[0].cost, cpu: 0, expectedMsSource: "guess" }, launch: { ...issued.nodes[0].launch, argv: [], stop: { mode: "command", argv: [] } } }, { ...issued.nodes[1], launch: { ...issued.nodes[1].launch, stop: { mode: "wait" } } }] });
+    return ["tests", "ingest", "--plan", "../plan.json", "--outcome", outcomeOf(issued, "test", "command"), "--json"];
+  } }),
+  ingest("with a plan that stops by a command", () => ({}), { argv: (box, issued) => {
+    const edited = { ...issued, nodes: issued.nodes.map((node) => ({ ...node, launch: { ...node.launch, stop: { mode: "command", argv: ["stop"], graceMs: 0 } } })) };
+    box.write("plan.json", edited);
+    return ["tests", "ingest", "--plan", "../plan.json", "--outcome", outcomeOf(issued, "test", "command"), "--json"];
+  } }),
+  verb("ingest without a plan", ["ingest", "--outcome", "x", "--json"], { files: ["data"] }),
+  verb("ingest without an outcome", ["ingest", "--plan", "x"], { files: [] }),
+  verb("ingest with an unknown option", ["ingest", "--plan", "x", "--outcome", "y", "--repo", "."], { files: [] }),
+
+  // seal: every node's outcome → one stored record. The ledger is not written.
+  seal("a plan whose tests all passed", only("test", "vitest", { exitCode: 0, out: JSON.stringify({ testResults: [{ name: "test/example.test.ts", assertionResults: [{ fullName: "suite works", status: "passed", duration: 5 }, { fullName: "suite fails", status: "passed", duration: 6 }] }, { name: "test/other.test.ts", assertionResults: [{ fullName: "candidate", status: "passed", duration: 1 }] }] }) }), {
+    after: [(box) => ["report", box.runId], (box) => ["report", box.runId, "--markdown"], (box) => ["report", box.runId, "--json"], () => ["runs", "--json"], () => ["runs"], (box) => ["verdict", box.runId, "--accept", "--by", "neco", "--json"], (box) => ["flag", box.runId, "--pr", "12", "--revisor-url", "http://127.0.0.1:9", "--json"], (box) => ["flag", box.runId, "--pr", "12", "--revisor-url", "http://127.0.0.1:9"], (box) => ["evidence", box.runId, "--dry-run"], () => ["run", "--bundle", "domain:billing", "--cached", "--json"]],
+  }),
+  seal("a plan with a failed test", () => ({}), { after: [(box) => ["report", box.runId], (box) => ["report", box.runId, "--markdown"], () => ["exec-plan", "--bundle", "all", ...SUBJECT, "--json"]] }),
+  seal("a plan as text", () => ({}), { argv: [] }),
+  seal("a plan that was cut short", (node, _plan, index) => (index === 0 ? {} : index === 1 ? { termination: "cancelled" } : index === 2 ? { termination: "not_started", blockedBy: ["n-000000000000"] } : index === 3 ? null : { termination: "timed_out" }), { after: [(box) => ["report", box.runId], (box) => ["report", box.runId, "--markdown"]] }),
+  seal("outcomes from long ago", (_node, _plan, index) => ({ startedAt: `2026-01-10T00:00:0${index}.000Z`, finishedAt: `2026-01-10T00:00:1${9 - index}.250Z` }), { after: [(box) => ["report", box.runId]] }),
+  seal("a plan nobody ran", () => null, { after: [(box) => ["report", box.runId]] }),
+  seal("into another repository", () => ({}), { argv: ["--repo", "../elsewhere", "--json"] }),
+  seal("among other files", () => ({}), { prepare: (box) => { box.write("out/notes.json", { schema: "notes/1" }); box.write("out/list.json", [1]); box.write("out/readme.txt", "{"); box.write("out/logs/extra.json", "{"); } }),
+  seal("beside a file that is not JSON", () => ({}), { prepare: (box) => box.write("out/zz.json", "{") }),
+  seal("an outcome reported twice", () => ({}), { prepare: (box, issued) => box.write("out/copy.json", box.read(firstOutcome(issued))) }),
+  seal("outcomes of two generations", (_node, _plan, index) => ({ generation: [10, 9, 1][index % 3] })),
+  seal("an outcome of an unknown node", () => ({}), { prepare: (box, issued) => box.write("out/zz.json", { ...JSON.parse(box.read(firstOutcome(issued))), nodeId: "n-000000000000" }) }),
+  seal("an outcome of another plan", (_node, _plan, index) => (index === 1 ? { planDigest: "0".repeat(64) } : {})),
+  seal("an outcome of another version", () => ({}), { prepare: (box) => box.write("out/zz.json", { schema: "revisor.node-outcome/9" }) }),
+  seal("a malformed outcome", () => ({}), { prepare: (box) => box.write("out/zz.json", { schema: "revisor.node-outcome/1" }) }),
+  seal("without the outcomes", () => ({}), { prepare: (box) => rmSync(join(box.root, "out"), { recursive: true }) }),
+  seal("outcomes that are a file", () => ({}), { prepare: (box) => { rmSync(join(box.root, "out"), { recursive: true }); box.write("out", "x"); } }),
+  seal("a plan that was edited", () => ({}), { prepare: (box, issued) => box.write("plan.json", { ...issued, subject: { ...issued.subject, treeHash: "c".repeat(40) } }) }),
+  verb("seal without a plan", ["seal", "--outcomes", "x", "--json"]),
+  verb("seal without the outcomes flag", ["seal", "--plan", "x"]),
+  verb("seal with an unknown option", ["seal", "--plan", "x", "--outcomes", "y", "--bundle", "all"]),
+
+  // What the other verbs learnt with the plan.
+  verb("lint of execution declarations", ["lint"], { setup: (box) => planned(box, { records: badDeclarations() }) }),
+  verb("lint of execution declarations in a version 1 ledger", ["lint", "--json"], { setup: (box) => planned(box, { version: 1, records: [record({ isolation: "declared" }), command("start db", NOOP, { role: "setup" })] }) }),
+  verb("lint of execution declarations without configuration", ["lint"], { setup: (box) => { planned(box); rmSync(join(box.repo, ".augur", "tests.config.json")); } }),
+  verb("lint of execution declarations under a broken configuration", ["lint"], { setup: (box) => planned(box, { version: 0 }) }),
+  verb("lint of a healthy version 2 ledger", ["lint", "--json"], { setup: (box) => planned(box) }),
+  verb("list of a version 2 ledger", ["list", "--json"], { setup: (box) => planned(box) }),
+  verb("show of a test with declarations", ["show", USES_DB], { setup: (box) => planned(box) }),
+  verb("run of tests that need a plan", ["run", "--bundle", "all", "--json"], { setup: (box) => planned(box) }),
+  verb("run of tests that need no plan, in a version 2 ledger", ["run", "--bundle", "domain:feature", "--json"], { setup: (box) => planned(box) }),
+  verb("run with two bundles", ["run", "--bundle", "all", "--bundle", "domain:feature"]),
+  verb("run under a configuration from the future", ["run", "--bundle", "all"], { setup: (box) => planned(box, { version: 3 }) }),
+  verb("list under a configuration of version zero", ["list"], { setup: (box) => planned(box, { version: "2" }) }),
 ];

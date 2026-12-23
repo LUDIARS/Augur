@@ -23,6 +23,8 @@ bool parse_iso(std::string_view text, Millis& out);
 
 //"r-<年月日時分秒ミリ秒>-<8 桁の 16 進>"
 std::string run_id(Millis at);
+//"xp_<年月日T時分秒>_<4 桁の 16 進>"
+std::string execution_plan_id(Millis at);
 //"plan_<ULID>": 時刻 10 文字 + 乱数 16 文字 (Crockford base32)
 std::string plan_id(Millis at);
 

@@ -30,6 +30,16 @@ export class EmptyBundleError extends Error {
   }
 }
 
+/** `run` executes one test after another and knows no setup, cleanup or prerequisite. */
+export class RunNeedsPlanError extends Error {
+  readonly exitCode = 1;
+
+  constructor(testIds: readonly string[]) {
+    super(`tests with requires / setup / cleanup declarations run through \`tests exec-plan\`, not \`tests run\`: ${testIds.join(', ')}`);
+    this.name = 'RunNeedsPlanError';
+  }
+}
+
 export class RunHeadMismatchError extends Error {
   readonly exitCode = 1;
 
@@ -64,6 +74,10 @@ export async function executeRun(input: RunInput & { repoPath: string }, depende
   }
   const bundle = selectBundle(registry, { ...parsedBundle, changedAnchors, impactedAnchors });
   if (bundle.tests.length === 0) throw new EmptyBundleError(input.forRevisor === true);
+  const ordered = bundle.tests.filter((test) => (
+    (test.role !== undefined && test.role !== 'test') || (test.requires ?? []).length > 0 || test.cleanupOf !== undefined
+  ));
+  if (ordered.length > 0) throw new RunNeedsPlanError(ordered.map((test) => test.id));
 
   const metadata = readGitMetadata(repoPath);
   const headSha = validatedHeadSha(input.head, metadata.headSha);

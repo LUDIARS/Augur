@@ -33,11 +33,12 @@ using Unexpected = BasicUnexpected<Error>;
 struct Done {}; // 値の無い成功
 
 // 失敗をそのまま呼び出し元へ返す:  AUGUR_TRY(auto config, load_config(home));
+// 失敗の型は問わない (Error でも、契約の誤りでも)
 #define AUGUR_TRY_CONCAT2(a, b) a##b
 #define AUGUR_TRY_CONCAT(a, b) AUGUR_TRY_CONCAT2(a, b)
-#define AUGUR_TRY_IMPL(result, declaration, expression)                 \
-    auto result = (expression);                                         \
-    if (!result) return ::augur::Unexpected(std::move(result).error()); \
+#define AUGUR_TRY_IMPL(result, declaration, expression)           \
+    auto result = (expression);                                   \
+    if (!result) return ::augur::BasicUnexpected(result.error()); \
     declaration = std::move(result).value()
 #define AUGUR_TRY(declaration, expression) \
     AUGUR_TRY_IMPL(AUGUR_TRY_CONCAT(augur_try_, __LINE__), declaration, expression)

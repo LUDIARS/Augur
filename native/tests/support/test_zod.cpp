@@ -84,3 +84,20 @@ LAPILLI_TEST("問題の一覧の欄と並びは zod と同じ") {
         std::string(
             R"json([{"code":"too_small","minimum":2,"type":"string","inclusive":true,"exact":false,"message":"String must contain at least 2 character(s)","path":["a"]},{"code":"invalid_string","validation":{"startsWith":"x"},"message":"Invalid input: must start with \"x\"","path":["a"]},{"code":"invalid_type","expected":"integer","received":"float","message":"Expected integer, received float","path":["b"]},{"code":"too_small","minimum":0,"type":"number","inclusive":false,"exact":false,"message":"Number must be greater than 0","path":["b"]},{"received":"z","code":"invalid_enum_value","options":["p","q"],"path":["c"],"message":"Invalid enum value. Expected 'p' | 'q', received 'z'"},{"expected":"'p' | 'q'","received":"number","code":"invalid_type","path":["d"],"message":"Expected 'p' | 'q', received number"},{"received":2,"code":"invalid_literal","expected":1,"path":["e"],"message":"Invalid literal value, expected 1"},{"code":"invalid_literal","expected":1,"path":["f"],"message":"Invalid literal value, expected 1"},{"code":"too_small","minimum":1,"type":"array","inclusive":true,"exact":false,"message":"Array must contain at least 1 element(s)","path":["g"]},{"code":"too_big","maximum":2,"type":"array","inclusive":true,"exact":true,"message":"Array must contain exactly 2 element(s)","path":["h"]},{"validation":"url","code":"invalid_string","message":"Invalid url","path":["i"]},{"code":"invalid_string","validation":"datetime","message":"Invalid datetime","path":["j"]},{"validation":"regex","code":"invalid_string","message":"Invalid","path":["k"]},{"code":"custom","message":"no","path":["k"]},{"code":"invalid_union_discriminator","options":["m"],"path":["l","t"],"message":"Invalid discriminator value. Expected 'm'"},{"code":"invalid_type","expected":"boolean","received":"undefined","path":["m"],"message":"Required"},{"code":"unrecognized_keys","keys":["z"],"path":[],"message":"Unrecognized key(s) in object: 'z'"}])json"));
 }
+
+// 正解は Node で同じ schema を通したもの (空白と改行を除く)
+LAPILLI_TEST("union は通った最初の選択肢を採り、どれも通らなければ選択肢ごとの問題を持つ") {
+    using namespace zod;
+    const auto schema = object({{"version", union_({literal(1), literal(2)})},
+                                {"size", union_({string()->min(3), number()})}});
+    const Json good = augur::js_parse(R"({"version":2,"size":4})").value();
+    LAPILLI_CHECK_EQ(lapilli::json::stringify(*safe_parse(*schema, &good).data),
+                     std::string(R"({"version":2,"size":4})"));
+    // size は、型は合うが検査で落ちた最初の選択肢の問題になる
+    const Json bad = augur::js_parse(R"({"version":0,"size":"a"})").value();
+    LAPILLI_CHECK_EQ(
+        lapilli::json::stringify(
+            augur::js_parse(error_message(safe_parse(*schema, &bad).issues)).value()),
+        std::string(
+            R"json([{"code":"invalid_union","unionErrors":[{"issues":[{"received":0,"code":"invalid_literal","expected":1,"path":["version"],"message":"Invalid literal value, expected 1"}],"name":"ZodError"},{"issues":[{"received":0,"code":"invalid_literal","expected":2,"path":["version"],"message":"Invalid literal value, expected 2"}],"name":"ZodError"}],"path":["version"],"message":"Invalid input"},{"code":"too_small","minimum":3,"type":"string","inclusive":true,"exact":false,"message":"String must contain at least 3 character(s)","path":["size"]}])json"));
+}

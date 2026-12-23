@@ -23,7 +23,8 @@ const quotaEntrySchema = z.object({
 }).strict();
 
 export const testsConfigSchema = z.object({
-  version: z.literal(1).default(1),
+  /** 2 is required once the ledger carries execution declarations (spec/data/test-registry.md §7). */
+  version: z.union([z.literal(1), z.literal(2)]).default(1),
   repository: z.string().min(1),
   defaultBus: z.string().min(1).default('local'),
   buses: z.record(busConfigSchema).default({}),

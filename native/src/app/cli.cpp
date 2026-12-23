@@ -31,9 +31,10 @@ Common options:
 // 最初の語が選ぶ入口。語の後ろの読み方が違う 3 つは、残りの argv を読み直す
 constexpr std::array<std::string_view, 7> top_level{"plan",  "review-plan", "inject", "contracts",
                                                     "tests", "serve",       "mcp"};
-constexpr std::array<std::string_view, 16> tests_verbs{
-    "list",    "show", "register", "lint", "plan",  "author", "run",   "report",
-    "verdict", "flag", "evidence", "runs", "sweep", "revive", "prune", "latency"};
+constexpr std::array<std::string_view, 19> tests_verbs{
+    "list",      "show",   "register", "lint",   "plan",    "author", "run",
+    "exec-plan", "ingest", "seal",     "report", "verdict", "flag",   "evidence",
+    "runs",      "sweep",  "revive",   "prune",  "latency"};
 
 const Command* find_command(std::string_view name) {
     for (const auto table : {planning_commands(), ledger_commands(), authoring_commands(),

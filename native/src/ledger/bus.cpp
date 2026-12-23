@@ -76,6 +76,8 @@ std::optional<process::Spec> through_shell([[maybe_unused]] process::Spec spec) 
 
 } // namespace
 
+std::span<const std::string_view> essential_environment() { return essential; }
+
 process::EnvList allowed_environment(const std::vector<std::string>& allow,
                                      const process::EnvList& source) {
     process::EnvList out;
