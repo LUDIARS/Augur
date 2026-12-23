@@ -1,5 +1,6 @@
 #include "contracts/summary.hpp"
 
+#include "contracts/operations.hpp"
 #include "contracts/paths.hpp"
 #include "contracts/project.hpp"
 
@@ -17,13 +18,13 @@ bool has_script_contracts(const std::string& project_dir) {
     });
 }
 
-// 集計はこれから。それまでは「契約の無いリポ」として振る舞う
-std::optional<zod::Json> contracts_for_run(const std::string&, const std::string&,
-                                           const std::string&) {
-    return std::nullopt;
+std::optional<zod::Json> contracts_for_run(const std::string& project_dir, const std::string& since,
+                                           const std::string& until) {
+    // TS の契約は、呼び出し側が先に Node 版へ渡している。ここで数えると「差し込まれていない」になる
+    if (has_script_contracts(project_dir)) return std::nullopt;
+    auto collected = contracts::collect_contract_summary(project_dir, std::nullopt, {since, until});
+    if (!collected) return std::nullopt;
+    return std::move(collected).value().summary;
 }
-std::string contract_phase_breakdown(const zod::Json&) { return {}; }
-std::string contract_latest_text(const zod::Json&) { return {}; }
-std::string contract_summary_line(const zod::Json&) { return {}; }
 
 } // namespace augur
