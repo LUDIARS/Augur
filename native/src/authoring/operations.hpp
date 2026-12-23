@@ -23,7 +23,7 @@ struct Operations {
 
     // source は {type: "pr" | "incident" | "experience", …}。保存した TestPlan を返す
     [[nodiscard]] Expected<zod::Json> plan(const std::string& repo_path,
-                                           const zod::Json& source) const;
+                                           const std::optional<zod::Json>& source) const;
     [[nodiscard]] Expected<zod::Json> get_plan(const std::string& plan_id) const;
     // input は register の項目 (file・name・runner・program など)。書いた 1 件を返す
     [[nodiscard]] Expected<zod::Json> register_test(const std::string& repo_path,

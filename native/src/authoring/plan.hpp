@@ -29,8 +29,9 @@ struct PlanDependencies {
     static PlanDependencies system(const std::string& home);
 };
 
-// source は {type: "pr" | "incident" | "experience", …} (spec/interface/tests-api.md)
-Expected<Json> create_test_plan(const std::string& repo_path, const Json& source,
+// source は {type: "pr" | "incident" | "experience", …} (spec/interface/tests-api.md)。
+// 渡されなかったら空
+Expected<Json> create_test_plan(const std::string& repo_path, const std::optional<Json>& source,
                                 const PlanStore& plans, const RunStore& runs,
                                 const PlanDependencies& dependencies);
 

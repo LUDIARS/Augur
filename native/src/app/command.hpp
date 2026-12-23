@@ -22,6 +22,8 @@ struct Io {
     // 標準入力の全部。2 回目からは同じ内容を返す (--failure-log - の後の --coverage -
     // が空にならないように)
     std::function<const std::string&()> read_stdin;
+    // 標準入力の次の 1 行 (改行は付かない)。改行で終わらない残りは捨て、終わりなら空 (mcp のため)
+    std::function<std::optional<std::string>()> read_line;
 };
 
 struct Invocation {

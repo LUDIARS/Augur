@@ -89,7 +89,8 @@ Expected<int> run(const Invocation& invocation, const Io& io) {
                                                "--no-promote", "--for-revisor", "--json"}));
     const Args& args = invocation.args;
     RunInput input;
-    AUGUR_TRY(input.bundle, args.require("--bundle"));
+    AUGUR_TRY(const std::string bundle, args.require("--bundle"));
+    AUGUR_TRY(input.bundle, parse_bundle(bundle));
     input.repo_path = repo_argument(invocation, io);
     input.head = args.value("--head");
     input.bus = args.value("--bus");

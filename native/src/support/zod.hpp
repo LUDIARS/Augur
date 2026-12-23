@@ -152,6 +152,9 @@ SchemaPtr literal(Json value);
 //"Invalid discriminator value. Expected 'a' | 'b'" (位置は key)。当たればその選択肢で検査する
 SchemaPtr discriminated_union(std::string key,
                               std::vector<std::pair<std::string, SchemaPtr>> options);
+// z.union([...]): 先頭から試し、通ったものを使う。型は合うが検査で落ちたもの (dirty) が 1
+// つだけなら その問題、それ以外は "Invalid input" (invalid_union)
+SchemaPtr union_(std::vector<SchemaPtr> options);
 //.superRefine(fn): 中身が aborted でなければ (dirty でも) fn を呼ぶ。fn は ctx に問題を足す (ctx
 // の位置は中身と同じ)
 SchemaPtr super_refine(SchemaPtr inner, std::function<void(const Json& value, Context& ctx)> fn);
