@@ -1,0 +1,48 @@
+#pragma once
+// 失敗の値。どの層も Expected<T> を返し、文面と終了コードへの変換は app/ の 1 か所だけで行う
+// (AIFormat §C5.1)。
+#include "support/expected.hpp"
+#include "support/zod.hpp"
+
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace augur {
+
+struct Error {
+    // Node 版の Error#message と同じ文 (先頭の "error: " は app が付ける)
+    std::string message;
+    // spec/interface/cli.md の終了コード。1 = 頼み方の誤り、2 = Augur の失敗、ほかはコマンドごと
+    int exit_code = 2;
+    // 入力の検査で落ちたとき (Node 版の ZodError)。CLI は最初の 1 件だけを "項目: 理由" で見せる
+    std::vector<zod::Issue> issues;
+};
+
+// Node 版で投げる型との対応: UsageError → usage、ZodError → invalid、exitCode を持つ Error →
+// failed(1)、ただの Error → failed
+inline Error failed(std::string message, int exit_code = 2) {
+    return {std::move(message), exit_code, {}};
+}
+inline Error usage(std::string message) { return {std::move(message), 1, {}}; }
+Error invalid(std::vector<zod::Issue> issues);
+
+template <class T>
+using Expected = BasicExpected<T, Error>;
+using Unexpected = BasicUnexpected<Error>;
+struct Done {}; // 値の無い成功
+
+// 失敗をそのまま呼び出し元へ返す:  AUGUR_TRY(auto config, load_config(home));
+#define AUGUR_TRY_CONCAT2(a, b) a##b
+#define AUGUR_TRY_CONCAT(a, b) AUGUR_TRY_CONCAT2(a, b)
+#define AUGUR_TRY_IMPL(result, declaration, expression)                 \
+    auto result = (expression);                                         \
+    if (!result) return ::augur::Unexpected(std::move(result).error()); \
+    declaration = std::move(result).value()
+#define AUGUR_TRY(declaration, expression) \
+    AUGUR_TRY_IMPL(AUGUR_TRY_CONCAT(augur_try_, __LINE__), declaration, expression)
+
+// schema を通す。落ちたら invalid
+Expected<zod::Json> parse_with(const zod::Schema& schema, const zod::Json& value);
+
+} // namespace augur
