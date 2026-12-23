@@ -18,6 +18,7 @@ const changeProfileSchema = z.object({
   changedFiles: z.number(),
   changedLines: z.number(),
   docsOnly: z.boolean(),
+  dependencyOnly: z.boolean().optional(),
   touchesSpec: z.boolean().optional(),
   runtimeSurfaces: z.array(z.string()),
 });
@@ -148,13 +149,18 @@ export function reducePlan(request: ReviewPlanRequest, plan: PlanResponse): Revi
       false,
       `実行コードを含まない変更 (${request.changeProfile.kinds.join('/') || 'なし'}) なので、コード解析が報告できる対象がありません`,
     );
-    propose(
-      'security_review',
-      securityRelevant,
-      securityRelevant
-        ? '実行コードを含まない変更ですが、計画が security 観点の確認を挙げています'
-        : '実行されるコードが動いていないため攻撃面が変化しません',
-    );
+    // A lock file is classified as `generated`, but bumping it swaps the
+    // third-party code that ships. The kinds cannot show that, so the
+    // vulnerability pass stays the caller's decision.
+    if (request.changeProfile.dependencyOnly !== true) {
+      propose(
+        'security_review',
+        securityRelevant,
+        securityRelevant
+          ? '実行コードを含まない変更ですが、計画が security 観点の確認を挙げています'
+          : '実行されるコードが動いていないため攻撃面が変化しません',
+      );
+    }
   }
 
   return { stages, testCases: selectTestCases(request, executable) };

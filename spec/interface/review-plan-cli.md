@@ -43,6 +43,7 @@ disagreeing with the review that is about to run.
     "changedFiles": 3,
     "changedLines": 84,
     "docsOnly": true,
+    "dependencyOnly": false,
     "touchesSpec": true,
     "runtimeSurfaces": []
   },
@@ -64,6 +65,7 @@ disagreeing with the review that is about to run.
 | --- | --- |
 | `version` | Contract version. Reject an unknown major version rather than guessing. |
 | `changeProfile.kinds` | Change kinds present: `code`, `docs`, `test`, `config`, `infra`, `asset`, `generated`. |
+| `changeProfile.dependencyOnly` | Optional. `true` when every changed path is a dependency manifest or lock file. Such a change can carry only `generated`, yet it swaps third-party code. Absent means unknown and is read as `false`. |
 | `changeProfile.runtimeSurfaces` | Surfaces a unit test cannot stand in for: `migration`, `entrypoint`, `ui`, `infra`. |
 | `stages` | The caller's deterministic plan, with its reasoning. This is the floor to adjust, not a blank slate. |
 | `testCases` | Registered cases and their declared coverage. `kinds: null` means the case declared none. |
@@ -135,6 +137,9 @@ behaviour when in doubt — never a partial plan.
 - The plan's suggestions and risks are reduced to stage decisions: a suggestion
   that names no executable target is evidence that code analysis and the
   vulnerability pass buy nothing for this change.
+- A dependency-only change (`dependencyOnly: true`) gets no `security_review`
+  entry, so the caller's decision stands: its source did not move, but the
+  third-party code it pulls in did. Code analysis may still be proposed off.
 
 The reduction lives in `src/cli/reviewPlan.ts`. **The engine gains no knowledge
 of review stages** — that would put a caller's vocabulary inside the planner.
