@@ -18,3 +18,8 @@ coverage/
 
 # Contract observation output is local execution evidence.
 /logs/
+
+# C++ edition: build trees and the locally built executable
+native/build/
+/bin/augur
+/bin/augur.exe

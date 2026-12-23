@@ -1,0 +1,1752 @@
+[
+ {
+  "id": "EG-C01",
+  "quality": "responsiveness",
+  "domain": "common",
+  "feel": "feels instant, reacts the moment I touch it",
+  "objective": "Every user input is answered before the user perceives a wait.",
+  "keyResults": [
+   {
+    "id": "KR-C01a",
+    "target": {
+     "metric": "api_latency",
+     "threshold": 100,
+     "unit": "ms",
+     "percentile": 95
+    },
+    "note": "per interactive request"
+   },
+   {
+    "id": "KR-C01b",
+    "target": {
+     "metric": "time_to_feedback",
+     "threshold": 100,
+     "unit": "ms"
+    },
+    "note": "input to first visible reaction"
+   },
+   {
+    "id": "KR-C01c",
+    "target": {
+     "metric": "task_completion",
+     "threshold": 1000,
+     "unit": "ms"
+    },
+    "note": "single user-perceived task"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-C01-1",
+    "kind": "performance",
+    "title": "Latency guardrail",
+    "draft": "Given the target endpoint under a fixed load profile, when N requests are measured externally, then p95 latency must be within the budget.",
+    "verifiesKeyResults": [
+     "KR-C01a"
+    ]
+   },
+   {
+    "id": "TP-C01-2",
+    "kind": "e2e",
+    "title": "Input-to-reaction",
+    "draft": "Given the page is idle, when the user types into the target input, then the first visible DOM change must occur within the budget.",
+    "verifiesKeyResults": [
+     "KR-C01b"
+    ]
+   },
+   {
+    "id": "TP-C01-3",
+    "kind": "regression",
+    "title": "Hot-path regression pin",
+    "draft": "Given a recorded baseline p95 for the hot path, when the current build is measured, then latency must not regress beyond the agreed tolerance.",
+    "verifiesKeyResults": [
+     "KR-C01a"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "authentication (login, registration)",
+   "checkout/payment",
+   "report generation",
+   "batch exports"
+  ]
+ },
+ {
+  "id": "EG-C02",
+  "quality": "smoothness",
+  "domain": "common",
+  "feel": "scrolling is buttery, animations do not stutter",
+  "objective": "Motion on screen never visibly hitches.",
+  "keyResults": [
+   {
+    "id": "KR-C02a",
+    "target": {
+     "metric": "frame_time",
+     "threshold": 16.7,
+     "unit": "ms"
+    },
+    "note": "sustained during interaction (60fps)"
+   },
+   {
+    "id": "KR-C02b",
+    "target": {
+     "metric": "long_task_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "main-thread tasks over 50ms during interaction"
+   },
+   {
+    "id": "KR-C02c",
+    "target": {
+     "metric": "dropped_frame_ratio",
+     "threshold": 1,
+     "unit": "%"
+    },
+    "note": "during scripted scroll or animation"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-C02-1",
+    "kind": "performance",
+    "title": "Scroll trace guardrail",
+    "draft": "Given a scripted scroll over representative content, when a frame trace is recorded externally, then the dropped-frame ratio must stay within the budget.",
+    "verifiesKeyResults": [
+     "KR-C02c"
+    ]
+   },
+   {
+    "id": "TP-C02-2",
+    "kind": "integration",
+    "title": "Long-task audit",
+    "draft": "Given the key interaction is triggered, when main-thread tasks are traced, then no task may exceed 50ms.",
+    "verifiesKeyResults": [
+     "KR-C02b"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "initial data import screens",
+   "developer/admin tooling views"
+  ]
+ },
+ {
+  "id": "EG-C03",
+  "quality": "feedback",
+  "domain": "common",
+  "feel": "I know it heard me, the button reacts when pressed",
+  "objective": "Every user action is visibly acknowledged, even when the result takes longer.",
+  "keyResults": [
+   {
+    "id": "KR-C03a",
+    "target": {
+     "metric": "time_to_feedback",
+     "threshold": 100,
+     "unit": "ms"
+    },
+    "note": "visible pending or acknowledgement state"
+   },
+   {
+    "id": "KR-C03b",
+    "target": {
+     "metric": "unacknowledged_action_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "every async mutation path has an in-flight UI state"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-C03-1",
+    "kind": "e2e",
+    "title": "Acknowledgement timing",
+    "draft": "Given a mutating action (submit, delete), when the user triggers it, then a pending indicator must appear within the budget even under throttled network.",
+    "verifiesKeyResults": [
+     "KR-C03a"
+    ]
+   },
+   {
+    "id": "TP-C03-2",
+    "kind": "contract",
+    "title": "In-flight state contract",
+    "draft": "Given the UI state machine, when any mutation is dispatched, then a corresponding in-flight state must exist and be rendered.",
+    "verifiesKeyResults": [
+     "KR-C03b"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "background sync",
+   "prefetching",
+   "telemetry"
+  ]
+ },
+ {
+  "id": "EG-C04",
+  "quality": "stability_feel",
+  "domain": "common",
+  "feel": "never crashes, nothing jumps around, it does not lose my input",
+  "objective": "The product never betrays the user’s trust mid-task.",
+  "keyResults": [
+   {
+    "id": "KR-C04a",
+    "target": {
+     "metric": "crash_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "across the critical flows"
+   },
+   {
+    "id": "KR-C04b",
+    "target": {
+     "metric": "unhandled_error_rate",
+     "threshold": 0.1,
+     "unit": "%"
+    },
+    "note": "of sessions"
+   },
+   {
+    "id": "KR-C04c",
+    "target": {
+     "metric": "layout_shift",
+     "threshold": 0.1,
+     "unit": "score"
+    },
+    "note": "CLS on interactive pages"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-C04-1",
+    "kind": "flaky",
+    "title": "Critical-flow soak",
+    "draft": "Given the critical flow, when it is repeated N times consecutively by the external runner, then zero runs may fail or crash.",
+    "verifiesKeyResults": [
+     "KR-C04a"
+    ]
+   },
+   {
+    "id": "TP-C04-2",
+    "kind": "integration",
+    "title": "Error-boundary coverage",
+    "draft": "Given a component throws, when rendering continues, then the failure is contained and user input elsewhere is preserved.",
+    "verifiesKeyResults": [
+     "KR-C04b"
+    ]
+   },
+   {
+    "id": "TP-C04-3",
+    "kind": "e2e",
+    "title": "Layout-shift guardrail",
+    "draft": "Given the page loads with realistic data, when CLS is measured externally, then it must stay within the budget.",
+    "verifiesKeyResults": [
+     "KR-C04c"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "experimental feature-flagged surfaces explicitly marked beta"
+  ]
+ },
+ {
+  "id": "EG-C05",
+  "quality": "consistency",
+  "domain": "common",
+  "feel": "always takes about the same time, predictable",
+  "objective": "The same action feels the same every time.",
+  "keyResults": [
+   {
+    "id": "KR-C05a",
+    "target": {
+     "metric": "latency_spread_p99_over_p50",
+     "threshold": 3,
+     "unit": "ratio"
+    },
+    "note": "for the same interaction"
+   },
+   {
+    "id": "KR-C05b",
+    "target": {
+     "metric": "cross_run_variance",
+     "threshold": 1,
+     "unit": "band"
+    },
+    "note": "repeated identical requests stay within the agreed variance band"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-C05-1",
+    "kind": "performance",
+    "title": "Spread guardrail",
+    "draft": "Given a latency distribution collected externally over N requests, when percentiles are computed, then p99 must stay within the multiplier budget of p50.",
+    "verifiesKeyResults": [
+     "KR-C05a"
+    ]
+   },
+   {
+    "id": "TP-C05-2",
+    "kind": "integration",
+    "title": "Repeat-identity check",
+    "draft": "Given the same request issued repeatedly, when responses are compared, then results and timing class must be stable.",
+    "verifiesKeyResults": [
+     "KR-C05b"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "first-call-after-deploy warmup",
+   "cold caches explicitly communicated to the user"
+  ]
+ },
+ {
+  "id": "EG-C06",
+  "quality": "startup_readiness",
+  "domain": "common",
+  "feel": "opens ready to use, no long splash screen",
+  "objective": "The product is usable the moment the user arrives.",
+  "keyResults": [
+   {
+    "id": "KR-C06a",
+    "target": {
+     "metric": "time_to_interactive",
+     "threshold": 2000,
+     "unit": "ms"
+    },
+    "note": "cold start"
+   },
+   {
+    "id": "KR-C06b",
+    "target": {
+     "metric": "first_meaningful_content",
+     "threshold": 1000,
+     "unit": "ms"
+    },
+    "note": "cold start"
+   },
+   {
+    "id": "KR-C06c",
+    "target": {
+     "metric": "bundle_size",
+     "threshold": 300,
+     "unit": "KB"
+    },
+    "note": "default proxy budget guarding time-to-interactive; adjust per project"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-C06-1",
+    "kind": "performance",
+    "title": "Cold-start measurement",
+    "draft": "Given a cleared cache environment, when the app is launched by the external runner, then time-to-interactive must be within the budget.",
+    "verifiesKeyResults": [
+     "KR-C06a"
+    ]
+   },
+   {
+    "id": "TP-C06-2",
+    "kind": "contract",
+    "title": "Bundle budget",
+    "draft": "Given a production build, when asset sizes are computed, then each entry bundle must stay within its size budget.",
+    "verifiesKeyResults": [
+     "KR-C06c"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "first-run setup wizards",
+   "initial sync after install",
+   "first boot with shader pre-compilation or initial asset download, when progress is displayed"
+  ]
+ },
+ {
+  "id": "EG-C07",
+  "quality": "progress_transparency",
+  "domain": "common",
+  "feel": "I can see it is working, no dead silence",
+  "objective": "When the product must be slow, the user is never left guessing.",
+  "keyResults": [
+   {
+    "id": "KR-C07a",
+    "target": {
+     "metric": "time_to_progress_indicator",
+     "threshold": 500,
+     "unit": "ms"
+    },
+    "note": "for any operation expected to exceed 1000ms"
+   },
+   {
+    "id": "KR-C07b",
+    "target": {
+     "metric": "indeterminate_long_operation_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "operations over 10s show determinate progress or an estimate"
+   },
+   {
+    "id": "KR-C07c",
+    "target": {
+     "metric": "silent_timeout_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "every timeout path surfaces a message with a next step"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-C07-1",
+    "kind": "e2e",
+    "title": "Slow-path indicator",
+    "draft": "Given network throttled to simulate the slow case, when the long operation starts, then a progress indicator must appear within 500ms.",
+    "verifiesKeyResults": [
+     "KR-C07a"
+    ]
+   },
+   {
+    "id": "TP-C07-2",
+    "kind": "integration",
+    "title": "Timeout messaging",
+    "draft": "Given the upstream dependency times out, when the failure surfaces, then the user sees an explanation and a retry affordance, never a silent hang.",
+    "verifiesKeyResults": [
+     "KR-C07c"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "sub-second operations (handled by responsiveness)"
+  ]
+ },
+ {
+  "id": "EG-C08",
+  "quality": "recoverability",
+  "domain": "common",
+  "feel": "mistakes are cheap, I can undo, an error does not wipe my work",
+  "objective": "No single mistake or transient failure costs the user their work.",
+  "keyResults": [
+   {
+    "id": "KR-C08a",
+    "target": {
+     "metric": "unguarded_destructive_actions",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "destructive actions are undoable or explicitly confirmed"
+   },
+   {
+    "id": "KR-C08b",
+    "target": {
+     "metric": "input_loss_on_error",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "form state survives a failed submit"
+   },
+   {
+    "id": "KR-C08c",
+    "target": {
+     "metric": "reentry_after_retry",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "a retry after one transient failure succeeds without re-entry"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-C08-1",
+    "kind": "e2e",
+    "title": "Failed-submit preservation",
+    "draft": "Given a filled form, when the first submit fails with a server error, then all entered values remain and a second submit succeeds.",
+    "verifiesKeyResults": [
+     "KR-C08b"
+    ]
+   },
+   {
+    "id": "TP-C08-2",
+    "kind": "contract",
+    "title": "Undo contract",
+    "draft": "Given each destructive action in the API surface, when enumerated, then each must map to an undo operation or a confirmation step.",
+    "verifiesKeyResults": [
+     "KR-C08a"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "explicitly irreversible domain actions where confirmation, not undo, is the guarantee"
+  ]
+ },
+ {
+  "id": "EG-C09",
+  "quality": "continuity",
+  "domain": "common",
+  "feel": "picks up where I left off, reload does not reset me",
+  "objective": "Interruption never resets the user’s context.",
+  "keyResults": [
+   {
+    "id": "KR-C09a",
+    "target": {
+     "metric": "state_loss_on_reload",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "for in-progress work"
+   },
+   {
+    "id": "KR-C09b",
+    "target": {
+     "metric": "offline_edit_loss",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "offline edits are queued and applied on reconnect"
+   },
+   {
+    "id": "KR-C09c",
+    "target": {
+     "metric": "work_loss_on_session_expiry",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "work survives re-authentication"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-C09-1",
+    "kind": "e2e",
+    "title": "Reload persistence",
+    "draft": "Given in-progress work, when the page or app reloads, then the user returns to the same state within one interaction.",
+    "verifiesKeyResults": [
+     "KR-C09a"
+    ]
+   },
+   {
+    "id": "TP-C09-2",
+    "kind": "integration",
+    "title": "Offline queue",
+    "draft": "Given the network drops mid-edit, when connectivity returns, then queued changes apply exactly once.",
+    "verifiesKeyResults": [
+     "KR-C09b"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "intentionally ephemeral surfaces (incognito-style modes, one-time previews)"
+  ]
+ },
+ {
+  "id": "EG-C10",
+  "quality": "effortlessness",
+  "domain": "common",
+  "feel": "it takes two taps, no needless questions",
+  "objective": "Core tasks cost the minimum number of decisions and actions.",
+  "keyResults": [
+   {
+    "id": "KR-C10a",
+    "target": {
+     "metric": "steps_to_complete",
+     "threshold": 5,
+     "unit": "count"
+    },
+    "note": "default action budget per core task; adjust per project"
+   },
+   {
+    "id": "KR-C10b",
+    "target": {
+     "metric": "redundant_input_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "known data is never asked for twice"
+   },
+   {
+    "id": "KR-C10c",
+    "target": {
+     "metric": "required_field_count",
+     "threshold": 5,
+     "unit": "count"
+    },
+    "note": "per form; optional fields deferred or defaulted"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-C10-1",
+    "kind": "e2e",
+    "title": "Step-count contract",
+    "draft": "Given the core task scripted end to end, when discrete user actions are counted, then the total must not exceed the budget.",
+    "verifiesKeyResults": [
+     "KR-C10a"
+    ]
+   },
+   {
+    "id": "TP-C10-2",
+    "kind": "integration",
+    "title": "Re-entry audit",
+    "draft": "Given a returning user who completed the flow before, when they start it again, then previously provided data must be pre-filled.",
+    "verifiesKeyResults": [
+     "KR-C10b"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "legally mandated confirmations (payment, account deletion)",
+   "security checkpoints"
+  ]
+ },
+ {
+  "id": "EG-C11",
+  "quality": "accessibility",
+  "domain": "common",
+  "feel": "works with just a keyboard, readable, the screen reader says something sensible",
+  "objective": "The product is usable without a mouse, perfect vision, or ideal conditions.",
+  "keyResults": [
+   {
+    "id": "KR-C11a",
+    "target": {
+     "metric": "keyboard_unreachable_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "every interactive element reachable and operable by keyboard"
+   },
+   {
+    "id": "KR-C11b",
+    "target": {
+     "metric": "contrast_violations",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "WCAG AA on key screens"
+   },
+   {
+    "id": "KR-C11c",
+    "target": {
+     "metric": "unlabeled_control_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "every control exposes an accessible name"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-C11-1",
+    "kind": "e2e",
+    "title": "Keyboard-only traversal",
+    "draft": "Given the core task, when it is driven using only the keyboard, then it must complete, with visible focus at every step.",
+    "verifiesKeyResults": [
+     "KR-C11a"
+    ]
+   },
+   {
+    "id": "TP-C11-2",
+    "kind": "integration",
+    "title": "Static accessibility audit",
+    "draft": "Given key screens rendered with realistic data, when an accessibility scanner runs, then zero AA violations may remain.",
+    "verifiesKeyResults": [
+     "KR-C11b"
+    ]
+   },
+   {
+    "id": "TP-C11-3",
+    "kind": "contract",
+    "title": "Label contract",
+    "draft": "Given all interactive controls enumerated, when accessible names are checked, then none may be missing.",
+    "verifiesKeyResults": [
+     "KR-C11c"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "purely decorative visuals",
+   "canvas-rendered game scenes with platform accessibility options as the equivalent guarantee"
+  ]
+ },
+ {
+  "id": "EG-C12",
+  "quality": "resource_frugality",
+  "domain": "common",
+  "feel": "does not heat my phone, does not eat memory",
+  "objective": "The product respects the user’s device.",
+  "keyResults": [
+   {
+    "id": "KR-C12a",
+    "target": {
+     "metric": "memory_growth_over_session",
+     "threshold": 0,
+     "unit": "MB"
+    },
+    "note": "steady state within budget, no unbounded growth"
+   },
+   {
+    "id": "KR-C12b",
+    "target": {
+     "metric": "idle_cpu",
+     "threshold": 1,
+     "unit": "%"
+    },
+    "note": "while the user is not interacting"
+   },
+   {
+    "id": "KR-C12c",
+    "target": {
+     "metric": "energy_impact",
+     "threshold": 1,
+     "unit": "platform_budget"
+    },
+    "note": "within the platform budget for a standard session"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-C12-1",
+    "kind": "flaky",
+    "title": "Leak soak",
+    "draft": "Given a repeating usage scenario driven N times, when memory is sampled after each cycle, then it must return to the baseline band every time.",
+    "verifiesKeyResults": [
+     "KR-C12a"
+    ]
+   },
+   {
+    "id": "TP-C12-2",
+    "kind": "performance",
+    "title": "Idle drain guardrail",
+    "draft": "Given the app left idle for T minutes, when CPU usage and wakeups are measured externally, then both must stay within budget.",
+    "verifiesKeyResults": [
+     "KR-C12b"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "opt-in heavy modes (export, rendering, benchmarking)"
+  ]
+ },
+ {
+  "id": "EG-W01",
+  "quality": "freshness",
+  "domain": "web",
+  "feel": "what I see is up to date, no stale results",
+  "objective": "The screen never shows the user a lie about current state.",
+  "keyResults": [
+   {
+    "id": "KR-W01a",
+    "target": {
+     "metric": "staleness_after_mutation",
+     "threshold": 1000,
+     "unit": "ms"
+    },
+    "note": "a user’s own change is visible within the budget"
+   },
+   {
+    "id": "KR-W01b",
+    "target": {
+     "metric": "missing_invalidation_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "cache invalidation fires on every mutation affecting displayed data"
+   },
+   {
+    "id": "KR-W01c",
+    "target": {
+     "metric": "residual_results_after_reset",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "cleared or reset inputs never leave residual results"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-W01-1",
+    "kind": "integration",
+    "title": "Read-your-own-write",
+    "draft": "Given the user mutates data, when the affected view re-renders, then the new value is visible within the budget.",
+    "verifiesKeyResults": [
+     "KR-W01a"
+    ]
+   },
+   {
+    "id": "TP-W01-2",
+    "kind": "regression",
+    "title": "Stale-reset regression",
+    "draft": "Given results are displayed, when the query or filter is cleared, then displayed results reset instead of persisting.",
+    "verifiesKeyResults": [
+     "KR-W01c"
+    ]
+   },
+   {
+    "id": "TP-W01-3",
+    "kind": "contract",
+    "title": "Invalidation contract",
+    "draft": "Given each mutation in the API surface, when enumerated, then each must declare which cached views it invalidates.",
+    "verifiesKeyResults": [
+     "KR-W01b"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "dashboards with declared refresh intervals",
+   "eventually-consistent views that display their own timestamp"
+  ]
+ },
+ {
+  "id": "EG-W02",
+  "quality": "seamless_navigation",
+  "domain": "web",
+  "feel": "pages change without a lurch, the back button just works",
+  "objective": "Moving through the site never breaks flow or context.",
+  "keyResults": [
+   {
+    "id": "KR-W02a",
+    "target": {
+     "metric": "route_transition",
+     "threshold": 300,
+     "unit": "ms"
+    },
+    "note": "or a skeleton/placeholder within 100ms"
+   },
+   {
+    "id": "KR-W02b",
+    "target": {
+     "metric": "history_breakage_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "back/forward restores the prior view and scroll position"
+   },
+   {
+    "id": "KR-W02c",
+    "target": {
+     "metric": "broken_deep_link_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "deep links land on the addressed content"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-W02-1",
+    "kind": "e2e",
+    "title": "Transition timing",
+    "draft": "Given the app is loaded, when navigating between key routes, then the next view (or its skeleton) must render within the budget.",
+    "verifiesKeyResults": [
+     "KR-W02a"
+    ]
+   },
+   {
+    "id": "TP-W02-2",
+    "kind": "e2e",
+    "title": "History contract",
+    "draft": "Given a navigation sequence, when the user presses back, then the previous view and scroll position are restored.",
+    "verifiesKeyResults": [
+     "KR-W02b"
+    ]
+   },
+   {
+    "id": "TP-W02-3",
+    "kind": "integration",
+    "title": "Deep-link check",
+    "draft": "Given each representative deep link opened cold, when the page renders, then the addressed content is present.",
+    "verifiesKeyResults": [
+     "KR-W02c"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "cross-origin exits",
+   "downloads",
+   "explicitly full-reload flows"
+  ]
+ },
+ {
+  "id": "EG-W03",
+  "quality": "cross_browser_consistency",
+  "domain": "web",
+  "feel": "works the same in Safari, mobile is not a downgrade",
+  "objective": "The experience holds across the supported browser and device matrix.",
+  "keyResults": [
+   {
+    "id": "KR-W03a",
+    "target": {
+     "metric": "matrix_flow_failures",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "critical flows pass on every supported browser/device profile"
+   },
+   {
+    "id": "KR-W03b",
+    "target": {
+     "metric": "visual_divergence",
+     "threshold": 1,
+     "unit": "%"
+    },
+    "note": "across browsers for key screens"
+   },
+   {
+    "id": "KR-W03c",
+    "target": {
+     "metric": "touch_parity_gap_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "every pointer interaction has a touch equivalent with the same outcome"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-W03-1",
+    "kind": "e2e",
+    "title": "Matrix flow run",
+    "draft": "Given the critical flows, when they run on each supported browser/device profile, then all must pass on all profiles.",
+    "verifiesKeyResults": [
+     "KR-W03a"
+    ]
+   },
+   {
+    "id": "TP-W03-2",
+    "kind": "regression",
+    "title": "Visual regression sweep",
+    "draft": "Given key screens captured per browser, when screenshots are diffed against baselines, then divergence must stay within tolerance.",
+    "verifiesKeyResults": [
+     "KR-W03b"
+    ]
+   },
+   {
+    "id": "TP-W03-3",
+    "kind": "e2e",
+    "title": "Touch parity check",
+    "draft": "Given each pointer interaction, when driven via touch emulation, then the outcome must match the pointer outcome.",
+    "verifiesKeyResults": [
+     "KR-W03c"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "browsers below the supported baseline",
+   "declared progressive-enhancement gaps"
+  ]
+ },
+ {
+  "id": "EG-W04",
+  "quality": "shareability",
+  "domain": "web",
+  "feel": "I can just send the link, the link opens exactly what I was seeing",
+  "objective": "What the user sees can be handed to someone else as a URL.",
+  "keyResults": [
+   {
+    "id": "KR-W04a",
+    "target": {
+     "metric": "url_state_roundtrip_failures",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "visible state is encoded in the URL and restores on open"
+   },
+   {
+    "id": "KR-W04b",
+    "target": {
+     "metric": "missing_share_metadata_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "shared links render correct title, description, image metadata"
+   },
+   {
+    "id": "KR-W04c",
+    "target": {
+     "metric": "dead_end_landing_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "no-access landings show a useful request path"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-W04-1",
+    "kind": "e2e",
+    "title": "Round-trip test",
+    "draft": "Given manipulated view state, when its URL is opened in a fresh session, then the identical view must render.",
+    "verifiesKeyResults": [
+     "KR-W04a"
+    ]
+   },
+   {
+    "id": "TP-W04-2",
+    "kind": "contract",
+    "title": "Preview metadata contract",
+    "draft": "Given representative shareable URLs, when share metadata is fetched, then required tags must be present and accurate.",
+    "verifiesKeyResults": [
+     "KR-W04b"
+    ]
+   },
+   {
+    "id": "TP-W04-3",
+    "kind": "e2e",
+    "title": "No-access landing",
+    "draft": "Given a shared link opened by an unauthorized user, when the page renders, then a request-access path must be shown.",
+    "verifiesKeyResults": [
+     "KR-W04c"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "private or ephemeral views by design (drafts, admin panels)"
+  ]
+ },
+ {
+  "id": "EG-G01",
+  "quality": "control_latency",
+  "domain": "game",
+  "feel": "the character moves the instant I press, controls feel tight",
+  "objective": "Input becomes visible action within frames, not within perceptible delay.",
+  "keyResults": [
+   {
+    "id": "KR-G01a",
+    "target": {
+     "metric": "input_to_display",
+     "threshold": 50,
+     "unit": "ms"
+    },
+    "note": "about 3 frames at 60fps, core actions in local play"
+   },
+   {
+    "id": "KR-G01b",
+    "target": {
+     "metric": "input_drop_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "inputs within the buffer window are never lost"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-G01-1",
+    "kind": "performance",
+    "title": "Input-to-photon measurement",
+    "draft": "Given an instrumented build with input and present timestamps, when a scripted core action fires, then the measured input-to-display latency must be within the budget.",
+    "verifiesKeyResults": [
+     "KR-G01a"
+    ]
+   },
+   {
+    "id": "TP-G01-2",
+    "kind": "integration",
+    "title": "Input buffer integrity",
+    "draft": "Given a scripted input sequence at frame boundaries and under induced frame spikes, when the sequence completes, then every buffered input must have registered exactly once.",
+    "verifiesKeyResults": [
+     "KR-G01b"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "menus and inventory screens",
+   "cutscenes",
+   "turn-based phases"
+  ]
+ },
+ {
+  "id": "EG-G02",
+  "quality": "frame_pacing",
+  "domain": "game",
+  "feel": "no hitches mid-fight, no stutter when a new area loads",
+  "objective": "Frame delivery stays even under gameplay load; the worst frames stay invisible.",
+  "keyResults": [
+   {
+    "id": "KR-G02a",
+    "target": {
+     "metric": "frame_time",
+     "threshold": 16.7,
+     "unit": "ms",
+     "percentile": 99
+    },
+    "note": "frame budget during representative gameplay (33.3ms at 30fps)"
+   },
+   {
+    "id": "KR-G02b",
+    "target": {
+     "metric": "hitch_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "frames over 100ms, including asset streaming and shader compilation"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-G02-1",
+    "kind": "performance",
+    "title": "Gameplay trace guardrail",
+    "draft": "Given a recorded gameplay segment replayed on an instrumented build, when the frame trace is analyzed, then p99 frame time and hitch count must stay within budget.",
+    "verifiesKeyResults": [
+     "KR-G02a",
+     "KR-G02b"
+    ]
+   },
+   {
+    "id": "TP-G02-2",
+    "kind": "integration",
+    "title": "Streaming hitch audit",
+    "draft": "Given a scripted traversal crossing asset-streaming boundaries, when frames are traced, then no hitch may exceed the budget.",
+    "verifiesKeyResults": [
+     "KR-G02b"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "loading screens with progress display"
+  ]
+ },
+ {
+  "id": "EG-G03",
+  "quality": "netplay_responsiveness",
+  "domain": "game",
+  "feel": "online feels like offline, my shots register",
+  "objective": "Networked actions feel locally executed within the supported connection envelope.",
+  "keyResults": [
+   {
+    "id": "KR-G03a",
+    "target": {
+     "metric": "perceived_action_latency",
+     "threshold": 100,
+     "unit": "ms"
+    },
+    "note": "at the supported RTT ceiling, via prediction and lag compensation"
+   },
+   {
+    "id": "KR-G03b",
+    "target": {
+     "metric": "tick_overrun_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "actions processed within one server tick; tick duration p99 fits the tick interval at target load"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-G03-1",
+    "kind": "e2e",
+    "title": "Emulated-RTT action test",
+    "draft": "Given two headless clients connected through network emulation at the supported RTT ceiling, when a scripted action fires, then the acting client’s perceived action latency must be within the budget.",
+    "verifiesKeyResults": [
+     "KR-G03a"
+    ]
+   },
+   {
+    "id": "TP-G03-2",
+    "kind": "performance",
+    "title": "Tick budget guardrail",
+    "draft": "Given the server under representative match load, when tick durations are measured externally, then p99 tick duration must fit the tick interval.",
+    "verifiesKeyResults": [
+     "KR-G03b"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "lobby",
+   "chat",
+   "inventory",
+   "shop"
+  ]
+ },
+ {
+  "id": "EG-G04",
+  "quality": "sync_integrity",
+  "domain": "game",
+  "feel": "we all see the same game, no rubber-banding, no phantom hits",
+  "objective": "All peers agree on the game state, and corrections stay imperceptible.",
+  "keyResults": [
+   {
+    "id": "KR-G04a",
+    "target": {
+     "metric": "desync_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "across a full match, verified by periodic state checksums"
+   },
+   {
+    "id": "KR-G04b",
+    "target": {
+     "metric": "rollback_depth",
+     "threshold": 3,
+     "unit": "frames"
+    },
+    "note": "at the supported RTT ceiling — corrections stay invisible"
+   },
+   {
+    "id": "KR-G04c",
+    "target": {
+     "metric": "authority_divergence",
+     "threshold": 1,
+     "unit": "units"
+    },
+    "note": "client prediction vs server authority outside correction windows; adjust per game"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-G04-1",
+    "kind": "regression",
+    "title": "Deterministic replay check",
+    "draft": "Given the same input script run on two simulation instances, when state checksums are compared every N frames, then all checksums must match.",
+    "verifiesKeyResults": [
+     "KR-G04a"
+    ]
+   },
+   {
+    "id": "TP-G04-2",
+    "kind": "integration",
+    "title": "Rollback depth audit",
+    "draft": "Given emulated jitter at the supported RTT ceiling, when a scripted exchange runs, then no correction may exceed the budgeted rollback depth.",
+    "verifiesKeyResults": [
+     "KR-G04b"
+    ]
+   },
+   {
+    "id": "TP-G04-3",
+    "kind": "integration",
+    "title": "Authority divergence guardrail",
+    "draft": "Given a scripted movement pattern under emulated latency, when client and server positions are sampled, then divergence must stay within the threshold.",
+    "verifiesKeyResults": [
+     "KR-G04c"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "spectator/replay views with declared delay"
+  ]
+ },
+ {
+  "id": "EG-G05",
+  "quality": "disruption_tolerance",
+  "domain": "game",
+  "feel": "a bad connection bends the game, it does not break it",
+  "objective": "Real-world network conditions degrade the experience gracefully, never catastrophically.",
+  "keyResults": [
+   {
+    "id": "KR-G05a",
+    "target": {
+     "metric": "degradation_failures",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "playable at packet loss ≤ 5% and jitter ≤ 30ms: inputs accepted, state advances, no crash or desync"
+   },
+   {
+    "id": "KR-G05b",
+    "target": {
+     "metric": "reconnect_to_match",
+     "threshold": 10000,
+     "unit": "ms"
+    },
+    "note": "after a transient disconnect, with match state restored"
+   },
+   {
+    "id": "KR-G05c",
+    "target": {
+     "metric": "grace_window_losses",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "no forfeit or progress loss within the declared grace window"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-G05-1",
+    "kind": "flaky",
+    "title": "Degraded-network soak",
+    "draft": "Given a scripted match under emulated loss and jitter at the budget boundary, when the match runs to completion N times, then zero runs may crash, desync, or become unplayable.",
+    "verifiesKeyResults": [
+     "KR-G05a"
+    ]
+   },
+   {
+    "id": "TP-G05-2",
+    "kind": "e2e",
+    "title": "Rejoin flow",
+    "draft": "Given a client whose connection is killed mid-match, when it reconnects within the grace window, then it rejoins the same match with state restored within the budget.",
+    "verifiesKeyResults": [
+     "KR-G05b",
+     "KR-G05c"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "sustained outages beyond the declared grace window",
+   "tournament modes with stricter declared rules"
+  ]
+ },
+ {
+  "id": "EG-G06",
+  "quality": "matchmaking_flow",
+  "domain": "game",
+  "feel": "I get into a match fast, opponents feel about my level",
+  "objective": "Getting into a fair match is fast and predictable.",
+  "keyResults": [
+   {
+    "id": "KR-G06a",
+    "target": {
+     "metric": "queue_time",
+     "threshold": 120000,
+     "unit": "ms",
+     "percentile": 90
+    },
+    "note": "regional budget at the reference player population"
+   },
+   {
+    "id": "KR-G06b",
+    "target": {
+     "metric": "skill_delta",
+     "threshold": 1,
+     "unit": "tier"
+    },
+    "note": "between matched players for ranked modes"
+   },
+   {
+    "id": "KR-G06c",
+    "target": {
+     "metric": "match_abort_rate",
+     "threshold": 1,
+     "unit": "%"
+    },
+    "note": "formed matches start instead of dissolving"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-G06-1",
+    "kind": "integration",
+    "title": "Simulated-pool matchmaking",
+    "draft": "Given a synthetic player population with a realistic skill distribution, when matchmaking runs, then p90 queue time and per-match skill delta must stay within budget.",
+    "verifiesKeyResults": [
+     "KR-G06a",
+     "KR-G06b"
+    ]
+   },
+   {
+    "id": "TP-G06-2",
+    "kind": "flaky",
+    "title": "Match formation soak",
+    "draft": "Given N matchmaking cycles driven by headless clients, when results are tallied, then the abort rate must stay within budget.",
+    "verifiesKeyResults": [
+     "KR-G06c"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "off-peak population",
+   "placement matches"
+  ]
+ },
+ {
+  "id": "EG-G07",
+  "quality": "load_seamlessness",
+  "domain": "game",
+  "feel": "the world just continues, fast travel is fast",
+  "objective": "In-game transitions never eject the player from the experience.",
+  "keyResults": [
+   {
+    "id": "KR-G07a",
+    "target": {
+     "metric": "scene_load",
+     "threshold": 5000,
+     "unit": "ms",
+     "percentile": 95
+    },
+    "note": "area transitions and fast travel"
+   },
+   {
+    "id": "KR-G07b",
+    "target": {
+     "metric": "input_lockout",
+     "threshold": 200,
+     "unit": "ms"
+    },
+    "note": "during masked transitions — the game acknowledges input while loading"
+   },
+   {
+    "id": "KR-G07c",
+    "target": {
+     "metric": "visible_pop_in_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "within the declared tolerance during in-world streaming"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-G07-1",
+    "kind": "performance",
+    "title": "Transition timing sweep",
+    "draft": "Given every major transition scripted (area changes, fast travel, respawn), when load times are measured externally, then p95 must stay within budget.",
+    "verifiesKeyResults": [
+     "KR-G07a"
+    ]
+   },
+   {
+    "id": "TP-G07-2",
+    "kind": "e2e",
+    "title": "Masked-transition input check",
+    "draft": "Given inputs sent during a masked transition, when the transition completes, then each input must have been acknowledged within the lockout budget.",
+    "verifiesKeyResults": [
+     "KR-G07b"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "initial boot (startup_readiness)",
+   "platform-mandated screens"
+  ]
+ },
+ {
+  "id": "EG-G08",
+  "quality": "audio_visual_sync",
+  "domain": "game",
+  "feel": "hits sound when they land, no lip-sync drift",
+  "objective": "What the player hears matches what they see, frame-close.",
+  "keyResults": [
+   {
+    "id": "KR-G08a",
+    "target": {
+     "metric": "av_offset",
+     "threshold": 45,
+     "unit": "ms"
+    },
+    "note": "between a visual event and its sound"
+   },
+   {
+    "id": "KR-G08b",
+    "target": {
+     "metric": "audio_dropout_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "during representative gameplay"
+   },
+   {
+    "id": "KR-G08c",
+    "target": {
+     "metric": "input_to_audio",
+     "threshold": 50,
+     "unit": "ms"
+    },
+    "note": "rhythm/timing-critical modes: fits the declared judgment window"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-G08-1",
+    "kind": "integration",
+    "title": "Event-sync capture",
+    "draft": "Given an instrumented build emitting timestamps for impact frames and sound onsets, when N scripted events fire, then every offset must stay within budget.",
+    "verifiesKeyResults": [
+     "KR-G08a"
+    ]
+   },
+   {
+    "id": "TP-G08-2",
+    "kind": "flaky",
+    "title": "Dropout soak",
+    "draft": "Given full-session audio captured during scripted gameplay, when analyzed, then zero dropouts or glitches may appear.",
+    "verifiesKeyResults": [
+     "KR-G08b"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "designed audio delay (distance attenuation, echo)"
+  ]
+ },
+ {
+  "id": "EG-G09",
+  "quality": "fairness_feel",
+  "domain": "game",
+  "feel": "I died because I was outplayed, not because of the network",
+  "objective": "Network conditions and implementation details never grant one player an unearned edge.",
+  "keyResults": [
+   {
+    "id": "KR-G09a",
+    "target": {
+     "metric": "hit_registration_disagreement",
+     "threshold": 5,
+     "unit": "%"
+    },
+    "note": "client-perceived hits confirmed by the server within tolerance, symmetric across players"
+   },
+   {
+    "id": "KR-G09b",
+    "target": {
+     "metric": "peeker_advantage",
+     "threshold": 100,
+     "unit": "ms"
+    },
+    "note": "at the supported RTT asymmetry"
+   },
+   {
+    "id": "KR-G09c",
+    "target": {
+     "metric": "client_only_trust_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "every gameplay-critical action validated server-side"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-G09-1",
+    "kind": "integration",
+    "title": "Asymmetric-RTT duel",
+    "draft": "Given two scripted clients under asymmetric emulated latency, when standard duels run in both directions, then hit agreement and peeker advantage must stay within budget for both sides.",
+    "verifiesKeyResults": [
+     "KR-G09a",
+     "KR-G09b"
+    ]
+   },
+   {
+    "id": "TP-G09-2",
+    "kind": "contract",
+    "title": "Authority contract",
+    "draft": "Given all gameplay-critical actions enumerated, when server handling is checked, then each must have server-side validation.",
+    "verifiesKeyResults": [
+     "KR-G09c"
+    ]
+   },
+   {
+    "id": "TP-G09-3",
+    "kind": "security",
+    "title": "Out-of-envelope rejection",
+    "draft": "Given a modified client submitting impossible movement or actions, when the server processes them, then it must reject them and keep shared state consistent.",
+    "verifiesKeyResults": [
+     "KR-G09c"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "casual/custom modes with declared rules"
+  ]
+ },
+ {
+  "id": "EG-G10",
+  "quality": "progression_integrity",
+  "domain": "game",
+  "feel": "my save is sacred, a crash costs me minutes, not hours",
+  "objective": "Player progress survives crashes, power loss, and sync conflicts.",
+  "keyResults": [
+   {
+    "id": "KR-G10a",
+    "target": {
+     "metric": "corrupted_save_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "interrupting a save never corrupts; the last good save always loads"
+   },
+   {
+    "id": "KR-G10b",
+    "target": {
+     "metric": "progress_loss_after_crash",
+     "threshold": 300000,
+     "unit": "ms"
+    },
+    "note": "within the declared autosave interval (default 5 minutes)"
+   },
+   {
+    "id": "KR-G10c",
+    "target": {
+     "metric": "sync_policy_violations",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "cloud conflicts resolve by the declared policy, never silently discarding newer progress"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-G10-1",
+    "kind": "integration",
+    "title": "Kill-during-save",
+    "draft": "Given the process terminated mid-save repeatedly at randomized offsets, when the game relaunches, then a valid save must load every time.",
+    "verifiesKeyResults": [
+     "KR-G10a"
+    ]
+   },
+   {
+    "id": "TP-G10-2",
+    "kind": "e2e",
+    "title": "Crash loss bound",
+    "draft": "Given scripted play followed by a forced crash, when the game relaunches, then lost progress must fit within the autosave window.",
+    "verifiesKeyResults": [
+     "KR-G10b"
+    ]
+   },
+   {
+    "id": "TP-G10-3",
+    "kind": "integration",
+    "title": "Conflict matrix",
+    "draft": "Given constructed divergent local and cloud saves for each conflict class, when sync runs, then resolution must follow the declared policy in every case.",
+    "verifiesKeyResults": [
+     "KR-G10c"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "hardcore/permadeath modes"
+  ]
+ },
+ {
+  "id": "EG-G11",
+  "quality": "visual_fidelity",
+  "domain": "game",
+  "feel": "the game looks the way it should — no missing textures, no flicker, no broken HUD",
+  "objective": "Rendered output stays visually correct across changes, verified from captured frames rather than eyeballs.",
+  "keyResults": [
+   {
+    "id": "KR-G11a",
+    "target": {
+     "metric": "golden_image_diff",
+     "threshold": 2,
+     "unit": "%"
+    },
+    "note": "perceptual difference against approved reference captures, per curated shot"
+   },
+   {
+    "id": "KR-G11b",
+    "target": {
+     "metric": "render_artifact_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "placeholder textures, z-fighting flicker, NaN-colored pixels, full-screen corruption in captured segments"
+   },
+   {
+    "id": "KR-G11c",
+    "target": {
+     "metric": "hud_legibility_failures",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "declared HUD and subtitle elements present and legible at every supported resolution and aspect ratio"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-G11-1",
+    "kind": "regression",
+    "title": "Golden-image sweep",
+    "draft": "Given a scripted camera tour re-rendered on the candidate build, when each capture is compared perceptually against its approved golden reference, then no shot may diff beyond the budget without an explicit baseline update.",
+    "verifiesKeyResults": [
+     "KR-G11a"
+    ]
+   },
+   {
+    "id": "TP-G11-2",
+    "kind": "integration",
+    "title": "Artifact detector pass",
+    "draft": "Given video recorded from scripted gameplay segments, when every frame runs through the artifact detectors (placeholder-texture palette, flicker, NaN-color), then zero artifacts may be reported.",
+    "verifiesKeyResults": [
+     "KR-G11b"
+    ]
+   },
+   {
+    "id": "TP-G11-3",
+    "kind": "e2e",
+    "title": "HUD legibility scan",
+    "draft": "Given screenshots captured at each supported resolution and aspect ratio, when declared HUD elements are located and text is OCR-verified, then every element must be present and legible.",
+    "verifiesKeyResults": [
+     "KR-G11c"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "photo mode with user-applied filters",
+   "declared stochastic VFX regions",
+   "loading screens"
+  ]
+ },
+ {
+  "id": "EG-G12",
+  "quality": "content_rating_compliance",
+  "domain": "game",
+  "feel": "the game never shows more than its rating promised — violence, blood, and gore stay within the declared tier",
+  "objective": "Captured frames never exceed the declared content rating tier (CERO, ESRB, PEGI, IARC) for any descriptor.",
+  "keyResults": [
+   {
+    "id": "KR-G12a",
+    "target": {
+     "metric": "rating_violation_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "frames classified above the declared tier for any descriptor (violence, blood, sexual content, language), confirmed by human review"
+   },
+   {
+    "id": "KR-G12b",
+    "target": {
+     "metric": "prohibited_expression_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "expressions the rating body bans outright at every tier, e.g. CERO prohibited-expression clauses"
+   },
+   {
+    "id": "KR-G12c",
+    "target": {
+     "metric": "regional_variant_mismatch_count",
+     "threshold": 0,
+     "unit": "count"
+    },
+    "note": "regional SKU expression settings (blood color, gore toggle) visibly applied in captured output"
+   }
+  ],
+  "patterns": [
+   {
+    "id": "TP-G12-1",
+    "kind": "e2e",
+    "title": "Rated-content frame audit",
+    "draft": "Given video captured from scripted playthrough segments covering every rating-relevant scene, when each frame is classified against the declared descriptor limits, then zero frames may exceed the declared rating tier.",
+    "verifiesKeyResults": [
+     "KR-G12a",
+     "KR-G12b"
+    ]
+   },
+   {
+    "id": "TP-G12-2",
+    "kind": "regression",
+    "title": "Flagged-scene rating regression",
+    "draft": "Given the corpus of previously flagged scenes, when each scene is re-captured and re-classified after a content change, then no classification may exceed its accepted baseline.",
+    "verifiesKeyResults": [
+     "KR-G12a"
+    ]
+   },
+   {
+    "id": "TP-G12-3",
+    "kind": "integration",
+    "title": "Regional variant capture check",
+    "draft": "Given each regional build variant, when identical scenes are captured on every variant, then each variant-specific expression setting must be visibly applied in its output.",
+    "verifiesKeyResults": [
+     "KR-G12c"
+    ]
+   }
+  ],
+  "typicalExemptions": [
+   "internal debug builds never shipped",
+   "platform-managed overlays outside the rendered output"
+  ]
+ }
+]

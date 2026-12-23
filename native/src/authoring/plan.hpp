@@ -1,0 +1,38 @@
+#pragma once
+// テスト計画を作る (src/tests/plan/plan.ts)。分析か障害の記録から対象を選び、上限に収め、保存する。
+#include "anatomia/anatomia.hpp"
+#include "authoring/guardrails.hpp"
+#include "authoring/plan_store.hpp"
+#include "ledger/run_store.hpp"
+
+#include <functional>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace augur::authoring {
+
+struct PlanDependencies {
+    std::function<Expected<Json>(const std::string& repo, const std::optional<std::string>& base)>
+        analyze;
+    std::function<Expected<Json>(const std::string& repo)> domains;
+    // 複数のスレッドから同時に呼ぶ
+    std::function<Expected<std::vector<Json>>(const std::string& name, const std::string& repo,
+                                              int depth)>
+        callers;
+    std::function<Expected<std::vector<Json>>(const std::string& name, const std::string& repo)>
+        find;
+    std::function<Expected<Json>(const std::string& task, const std::string& repo)> where;
+    LatencyDependencies latency;
+
+    // Anatomia の CLI、リポの excubitor.catalog.yaml、Elegantia
+    static PlanDependencies system(const std::string& home);
+};
+
+// source は {type: "pr" | "incident" | "experience", …} (spec/interface/tests-api.md)。
+// 渡されなかったら空
+Expected<Json> create_test_plan(const std::string& repo_path, const std::optional<Json>& source,
+                                const PlanStore& plans, const RunStore& runs,
+                                const PlanDependencies& dependencies);
+
+} // namespace augur::authoring

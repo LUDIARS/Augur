@@ -1,0 +1,25 @@
+#pragma once
+// テストを束ねて実行し、記録を作る (src/tests/run.ts)。tests run と、author の前後の実行が使う。
+#include "config/augur_config.hpp"
+#include "ledger/bundle.hpp"
+#include "ledger/run_store.hpp"
+#include "support/error.hpp"
+
+#include <optional>
+#include <string>
+
+namespace augur {
+
+struct RunInput {
+    std::string repo_path;
+    BundleRequest bundle; // 文字で書いたものは parse_bundle で読む
+    std::optional<std::string> head, bus;
+    bool cached = false;
+    bool promote = true;
+    bool for_revisor = false; // 台帳を書き換えない
+};
+
+// 記録を保存して返す。対象が 0 件なら exit_code 3 の失敗 ("test bundle is empty")
+Expected<RunRecord> execute_run(const RunInput& input, const AugurConfig& config, RunStore& store);
+
+} // namespace augur

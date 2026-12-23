@@ -1,0 +1,62 @@
+{
+ "no command prints usage": {
+  "exit": "0",
+  "stdout": "Usage:\n  augur plan [options] [description]     Plan tests and a fix policy for local changes\n  augur review-plan --json               Decide which review checks one change needs (stdin JSON)\n  augur inject <scan|apply|check|remove> Log injection (see spec/interface/inject-cli.md)\n  augur contracts lint                   Check augur.contracts.json against the sources\n  augur contracts report                 Aggregate weaver contract events (--since <iso> | --all)\n  augur contracts runtime <sync|check>   Write / verify the project's copy of Augur's contract runtime\n  augur tests <verb>                     Manage registered tests\n  augur serve                            Start the optional loopback HTTP API\n  augur mcp                              Start the stdio MCP server\n\nCommon options:\n  --json                 print the response JSON verbatim\n  --out <file>           write the output to a file instead of stdout\n  --request <file|->     plan from a complete CreatePlanRequest and skip signal gathering\n  --help                 show this message\n",
+  "stderr": ""
+ },
+ "help prints usage": {
+  "exit": "0",
+  "stdout": "Usage:\n  augur plan [options] [description]     Plan tests and a fix policy for local changes\n  augur review-plan --json               Decide which review checks one change needs (stdin JSON)\n  augur inject <scan|apply|check|remove> Log injection (see spec/interface/inject-cli.md)\n  augur contracts lint                   Check augur.contracts.json against the sources\n  augur contracts report                 Aggregate weaver contract events (--since <iso> | --all)\n  augur contracts runtime <sync|check>   Write / verify the project's copy of Augur's contract runtime\n  augur tests <verb>                     Manage registered tests\n  augur serve                            Start the optional loopback HTTP API\n  augur mcp                              Start the stdio MCP server\n\nCommon options:\n  --json                 print the response JSON verbatim\n  --out <file>           write the output to a file instead of stdout\n  --request <file|->     plan from a complete CreatePlanRequest and skip signal gathering\n  --help                 show this message\n",
+  "stderr": ""
+ },
+ "--help prints usage for any command": {
+  "exit": "0",
+  "stdout": "Usage:\n  augur plan [options] [description]     Plan tests and a fix policy for local changes\n  augur review-plan --json               Decide which review checks one change needs (stdin JSON)\n  augur inject <scan|apply|check|remove> Log injection (see spec/interface/inject-cli.md)\n  augur contracts lint                   Check augur.contracts.json against the sources\n  augur contracts report                 Aggregate weaver contract events (--since <iso> | --all)\n  augur contracts runtime <sync|check>   Write / verify the project's copy of Augur's contract runtime\n  augur tests <verb>                     Manage registered tests\n  augur serve                            Start the optional loopback HTTP API\n  augur mcp                              Start the stdio MCP server\n\nCommon options:\n  --json                 print the response JSON verbatim\n  --out <file>           write the output to a file instead of stdout\n  --request <file|->     plan from a complete CreatePlanRequest and skip signal gathering\n  --help                 show this message\n",
+  "stderr": ""
+ },
+ "unknown command": {
+  "exit": "1",
+  "stdout": "",
+  "stderr": "error: unknown command 'zzz'\n\nUsage:\n  augur plan [options] [description]     Plan tests and a fix policy for local changes\n  augur review-plan --json               Decide which review checks one change needs (stdin JSON)\n  augur inject <scan|apply|check|remove> Log injection (see spec/interface/inject-cli.md)\n  augur contracts lint                   Check augur.contracts.json against the sources\n  augur contracts report                 Aggregate weaver contract events (--since <iso> | --all)\n  augur contracts runtime <sync|check>   Write / verify the project's copy of Augur's contract runtime\n  augur tests <verb>                     Manage registered tests\n  augur serve                            Start the optional loopback HTTP API\n  augur mcp                              Start the stdio MCP server\n\nCommon options:\n  --json                 print the response JSON verbatim\n  --out <file>           write the output to a file instead of stdout\n  --request <file|->     plan from a complete CreatePlanRequest and skip signal gathering\n  --help                 show this message\n"
+ },
+ "missing flag value": {
+  "exit": "1",
+  "stdout": "",
+  "stderr": "error: --kind requires a value\n\nUsage:\n  augur plan [options] [description]     Plan tests and a fix policy for local changes\n  augur review-plan --json               Decide which review checks one change needs (stdin JSON)\n  augur inject <scan|apply|check|remove> Log injection (see spec/interface/inject-cli.md)\n  augur contracts lint                   Check augur.contracts.json against the sources\n  augur contracts report                 Aggregate weaver contract events (--since <iso> | --all)\n  augur contracts runtime <sync|check>   Write / verify the project's copy of Augur's contract runtime\n  augur tests <verb>                     Manage registered tests\n  augur serve                            Start the optional loopback HTTP API\n  augur mcp                              Start the stdio MCP server\n\nCommon options:\n  --json                 print the response JSON verbatim\n  --out <file>           write the output to a file instead of stdout\n  --request <file|->     plan from a complete CreatePlanRequest and skip signal gathering\n  --help                 show this message\n"
+ },
+ "flag value may not look like a flag": {
+  "exit": "1",
+  "stdout": "",
+  "stderr": "error: --kind requires a value\n\nUsage:\n  augur plan [options] [description]     Plan tests and a fix policy for local changes\n  augur review-plan --json               Decide which review checks one change needs (stdin JSON)\n  augur inject <scan|apply|check|remove> Log injection (see spec/interface/inject-cli.md)\n  augur contracts lint                   Check augur.contracts.json against the sources\n  augur contracts report                 Aggregate weaver contract events (--since <iso> | --all)\n  augur contracts runtime <sync|check>   Write / verify the project's copy of Augur's contract runtime\n  augur tests <verb>                     Manage registered tests\n  augur serve                            Start the optional loopback HTTP API\n  augur mcp                              Start the stdio MCP server\n\nCommon options:\n  --json                 print the response JSON verbatim\n  --out <file>           write the output to a file instead of stdout\n  --request <file|->     plan from a complete CreatePlanRequest and skip signal gathering\n  --help                 show this message\n"
+ },
+ "repeated flag": {
+  "exit": "1",
+  "stdout": "",
+  "stderr": "error: --kind was given more than once\n\nUsage:\n  augur plan [options] [description]     Plan tests and a fix policy for local changes\n  augur review-plan --json               Decide which review checks one change needs (stdin JSON)\n  augur inject <scan|apply|check|remove> Log injection (see spec/interface/inject-cli.md)\n  augur contracts lint                   Check augur.contracts.json against the sources\n  augur contracts report                 Aggregate weaver contract events (--since <iso> | --all)\n  augur contracts runtime <sync|check>   Write / verify the project's copy of Augur's contract runtime\n  augur tests <verb>                     Manage registered tests\n  augur serve                            Start the optional loopback HTTP API\n  augur mcp                              Start the stdio MCP server\n\nCommon options:\n  --json                 print the response JSON verbatim\n  --out <file>           write the output to a file instead of stdout\n  --request <file|->     plan from a complete CreatePlanRequest and skip signal gathering\n  --help                 show this message\n"
+ },
+ "unknown tests verb": {
+  "exit": "1",
+  "stdout": "",
+  "stderr": "error: unknown tests verb 'zzz'\n"
+ },
+ "tests without a verb": {
+  "exit": "1",
+  "stdout": "",
+  "stderr": "error: unknown tests verb ''\n"
+ },
+ "unknown contracts verb": {
+  "exit": "1",
+  "stdout": "",
+  "stderr": "error: unknown contracts verb 'zzz'\n"
+ },
+ "unknown option": {
+  "exit": "1",
+  "stdout": "",
+  "stderr": "error: unknown option: --nope\n"
+ },
+ "two unknown options": {
+  "exit": "1",
+  "stdout": "",
+  "stderr": "error: unknown options: --nope, --bad\n"
+ }
+}
