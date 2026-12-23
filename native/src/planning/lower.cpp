@@ -113,7 +113,7 @@ constexpr std::array ranges{
 
 char32_t lower(char32_t c) {
     if (c < 0x80) return c >= U'A' && c <= U'Z' ? c + 32 : c;
-    const auto* const found =
+    const auto found =
         std::lower_bound(ranges.begin(), ranges.end(), c,
                          [](const Range& range, char32_t value) { return range.last < value; });
     if (found == ranges.end() || c < found->first || (c - found->first) % found->step != 0)
