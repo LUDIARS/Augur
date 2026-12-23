@@ -34,6 +34,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: npm ci --ignore-scripts # the Node edition, for ledger.mixed_editions
+        working-directory: .
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang-18 libclang-rt-18-dev libssl-dev ninja-build
       - run: cmake --preset ${{ matrix.preset }}
       - run: cmake --build --preset ${{ matrix.preset }} --parallel 4
@@ -54,6 +56,11 @@ jobs:
         with:
           submodules: true
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+        working-directory: .
       # clang-cl uses the MSVC headers and linker, so the build runs in a developer prompt.
       - name: Build and test
         run: |

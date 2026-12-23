@@ -47,5 +47,5 @@ LAPILLI_TEST("失敗の理由を伝える") {
     LAPILLI_CHECK_EQ(shape.anatomia.domains_program(".").error().message,
                      std::string("modules: Required"));
     LAPILLI_CHECK_EQ(augur::Anatomia{"/nowhere"}.pr_review(".").error().message,
-                     std::string("Anatomia CLI not found: /nowhere/bin/anatomia.mjs"));
+                     "Anatomia CLI not found: " + augur::resolve_path("/nowhere/bin/anatomia.mjs"));
 }
