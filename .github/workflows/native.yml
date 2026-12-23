@@ -42,7 +42,8 @@ jobs:
         run: node parity/run.mjs --native build/${{ matrix.preset }}/src/app/augur --ported
 
   windows:
-    runs-on: windows-latest
+    # VS 2022: the newer image pairs an STL that wants clang 22 with clang 20.
+    runs-on: windows-2022
     timeout-minutes: 60
     defaults:
       run:
