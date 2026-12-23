@@ -1,10 +1,12 @@
 #include "ledger/run_store.hpp"
 
+#include "ledger/fields.hpp"
 #include "model/records.hpp"
 #include "support/collate.hpp"
 #include "support/files.hpp"
 #include "support/ids.hpp"
 #include "support/js_parse.hpp"
+#include "support/js_text.hpp"
 
 #include "lapilli/sqlite.hpp"
 
@@ -20,14 +22,10 @@ using zod::Json;
 
 namespace {
 
-const std::string& text_of(const RunRecord& run, const char* key) {
-    return run.at(key).get_ref<const std::string&>();
-}
-
 bool newer(const RunRecord& left, const RunRecord& right) {
-    const int started = locale_compare(text_of(right, "startedAt"), text_of(left, "startedAt"));
+    const int started = locale_compare(text_at(right, "startedAt"), text_at(left, "startedAt"));
     return started != 0 ? started < 0
-                        : locale_compare(text_of(right, "runId"), text_of(left, "runId")) < 0;
+                        : locale_compare(text_at(right, "runId"), text_at(left, "runId")) < 0;
 }
 
 // 人の判定・旗・evidence が付いた記録は 3 倍長く、別の枠で残す
@@ -44,20 +42,20 @@ std::set<std::string> retained_ids(std::vector<RunRecord> runs, double retention
         const bool kept_longer = is_protected(run);
         Millis finished{0};
         const double factor = kept_longer ? 3 : 1;
-        const bool readable = parse_iso(text_of(run, "finishedAt"), finished);
+        const bool readable = parse_iso(text_at(run, "finishedAt"), finished);
         const double age_days =
             std::chrono::duration<double, std::milli>(at - finished).count() / 86'400'000.0;
         if (readable && age_days > retention_days * factor) continue;
-        auto& [normal, longer] = counts[text_of(run, "repository")];
+        auto& [normal, longer] = counts[text_at(run, "repository")];
         double& count = kept_longer ? longer : normal;
-        if (++count <= max_runs * factor) ids.insert(text_of(run, "runId"));
+        if (++count <= max_runs * factor) ids.insert(text_at(run, "runId"));
     }
     return ids;
 }
 
 Expected<RunRecord> read_run(const std::string& data) {
     std::string why;
-    const auto value = js_parse(data, &why);
+    const auto value = js_parse(data, &why, LoneSurrogates::keep);
     if (!value) return Unexpected(failed(why));
     return parse_with(*run_record_schema(), *value);
 }
@@ -125,8 +123,8 @@ Expected<Done> RunStore::put(const RunRecord& run) {
                 "CONFLICT(run_id) DO UPDATE SET "
                 "repository = excluded.repository, started_at = excluded.started_at, data = "
                 "excluded.data")
-            .bind_all(text_of(parsed, "runId"), text_of(parsed, "repository"),
-                      text_of(parsed, "startedAt"), lapilli::json::stringify(parsed))
+            .bind_all(text_at(parsed, "runId"), text_at(parsed, "repository"),
+                      text_at(parsed, "startedAt"), stringify(parsed))
             .run();
         return Done{};
     });
@@ -136,9 +134,9 @@ Expected<Done> RunStore::put(const RunRecord& run) {
         retained_ids(runs, impl_->retention_days, impl_->max_runs, now());
     return guarded<Done>([&]() -> Expected<Done> {
         for (const RunRecord& item : runs)
-            if (!kept.contains(text_of(item, "runId")))
+            if (!kept.contains(text_at(item, "runId")))
                 impl_->database.prepare("DELETE FROM runs WHERE run_id = ?")
-                    .bind_all(text_of(item, "runId"))
+                    .bind_all(text_at(item, "runId"))
                     .run();
         return Done{};
     });
@@ -173,11 +171,11 @@ Expected<std::vector<RunRecord>> RunStore::list(const RunQuery& query) const {
     for (const std::string& data : rows) {
         AUGUR_TRY(RunRecord run, read_run(data));
         Millis started{0};
-        if (query.repository && text_of(run, "repository") != *query.repository) continue;
-        if (query.head_sha && text_of(run, "headSha") != *query.head_sha) continue;
+        if (query.repository && text_at(run, "repository") != *query.repository) continue;
+        if (query.head_sha && text_at(run, "headSha") != *query.head_sha) continue;
         if (query.bundle_kind && run.at("bundle").at("kind") != *query.bundle_kind) continue;
-        if (query.status && text_of(run, "status") != *query.status) continue;
-        if (query.since && !(parse_iso(text_of(run, "startedAt"), started) && started >= since))
+        if (query.status && text_at(run, "status") != *query.status) continue;
+        if (query.since && !(parse_iso(text_at(run, "startedAt"), started) && started >= since))
             continue;
         runs.push_back(std::move(run));
     }
