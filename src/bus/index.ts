@@ -3,7 +3,7 @@ import { LocalBus } from './local.ts';
 import type { Bus } from './types.ts';
 import { WrapperBus } from './wrapper.ts';
 
-const ESSENTIAL_ENV = ['PATH', 'Path', 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'SystemRoot', 'PATHEXT', 'TEMP', 'TMP'];
+export const ESSENTIAL_ENV = ['PATH', 'Path', 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'SystemRoot', 'PATHEXT', 'TEMP', 'TMP'];
 
 export function createBus(name: string, config: BusConfig): Bus {
   return config.type === 'local'

@@ -18,6 +18,9 @@ import {
   updateRegistry,
   upsertTest,
 } from '../tests/registry.ts';
+import { ingestOutcome, readOutcomeFile, readPlanFile, sealPlan } from '../tests/execution/ingest.ts';
+import { buildExecutionPlan, type ExecPlanDependencies, type ExecPlanInput } from '../tests/execution/plan.ts';
+import type { ExecutionPlan } from '../tests/execution/types.ts';
 import { executeRun, type RunDependencies } from '../tests/run.ts';
 import { createRunStore, type RunStore } from '../tests/run-store.ts';
 import { FilePlanStore, type PlanStore } from '../tests/plan-store.ts';
@@ -70,6 +73,10 @@ export interface TestOperations {
   getPlan(planId: string): Promise<TestPlan>;
   author(q: { planId: string; repoPath?: string | undefined; author: 'session' | 'claude-cli'; bus?: string | undefined; before?: string | undefined }): Promise<AuthorResult>;
   run(q: RunInput): Promise<RunRecord>;
+  /** Execution plan for Revisor to launch (spec/interface/execution-plan.md). Launches nothing. */
+  execPlan(q: ExecPlanInput): Promise<ExecutionPlan>;
+  ingest(q: { planPath: string; outcomePath: string }): Promise<{ nodeId: string; results: RunRecord['results'] }>;
+  seal(q: { planPath: string; outcomesDirectory: string; repoPath: string }): Promise<RunRecord>;
   report(runId: string): Promise<Report>;
   verdict(runId: string, verdict: Verdict): Promise<RunRecord>;
   flag(runId: string, target: { pullRequestId: string }): Promise<FlagResult>;
@@ -90,6 +97,7 @@ export interface TestOperationsOptions {
   now?: () => Date;
   flag?: FlagClientOptions;
   runDependencies?: Partial<Omit<RunDependencies, 'config' | 'store'>>;
+  execPlanDependencies?: Partial<Omit<ExecPlanDependencies, 'config' | 'store'>>;
   planStore?: PlanStore;
   planDependencies?: Partial<Omit<TestPlanDependencies, 'planStore' | 'runStore'>>;
   authorDependencies?: Pick<Partial<AuthorDependencies>, 'claude'>;
@@ -120,6 +128,7 @@ export class DefaultTestOperations implements TestOperations {
   private readonly clock: () => Date;
   private readonly flagOptions: FlagClientOptions;
   private readonly runOverrides: Partial<Omit<RunDependencies, 'config' | 'store'>>;
+  private readonly execPlanOverrides: Partial<Omit<ExecPlanDependencies, 'config' | 'store'>>;
   private readonly planStore: PlanStore;
   private readonly planOverrides: Partial<Omit<TestPlanDependencies, 'planStore' | 'runStore'>>;
   private readonly authorOverrides: Pick<Partial<AuthorDependencies>, 'claude'>;
@@ -131,6 +140,7 @@ export class DefaultTestOperations implements TestOperations {
     this.clock = options.now ?? (() => new Date());
     this.flagOptions = options.flag ?? {};
     this.runOverrides = options.runDependencies ?? {};
+    this.execPlanOverrides = options.execPlanDependencies ?? {};
     this.planStore = options.planStore ?? new FilePlanStore(this.config.dataDir, this.clock);
     this.planOverrides = options.planDependencies ?? {};
     this.authorOverrides = options.authorDependencies ?? {};
@@ -311,6 +321,28 @@ export class DefaultTestOperations implements TestOperations {
       now: this.clock,
       ...this.runOverrides,
     });
+  }
+
+  async execPlan(q: ExecPlanInput): Promise<ExecutionPlan> {
+    return await buildExecutionPlan(q, {
+      config: this.config,
+      store: await this.store(),
+      now: this.clock,
+      ...(this.runOverrides.prAnalyzer === undefined ? {} : { prAnalyzer: this.runOverrides.prAnalyzer }),
+      ...this.execPlanOverrides,
+    });
+  }
+
+  async ingest(q: { planPath: string; outcomePath: string }): Promise<{ nodeId: string; results: RunRecord['results'] }> {
+    const loaded = readOutcomeFile(q.outcomePath);
+    return { nodeId: loaded.outcome.nodeId, results: ingestOutcome(readPlanFile(q.planPath), loaded) };
+  }
+
+  async seal(q: { planPath: string; outcomesDirectory: string; repoPath: string }): Promise<RunRecord> {
+    return await sealPlan(
+      { plan: readPlanFile(q.planPath), outcomesDirectory: q.outcomesDirectory, repoPath: q.repoPath },
+      { store: await this.store(), now: this.clock },
+    );
   }
 
   async report(runId: string): Promise<Report> {

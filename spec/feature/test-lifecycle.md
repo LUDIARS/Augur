@@ -9,7 +9,7 @@ tags:
   - bus
   - run-cache
   - retirement
-updated: 2026-08-23
+updated: 2026-12-23
 ---
 
 # feature: テストライフサイクル (台帳・実行・キャッシュ・退役)
@@ -110,6 +110,13 @@ interface Runner {
 登録テストの exit code だけを見るので、docs-only PR で `pr` バンドルが空になったときに
 exit 3 を返すと「守るテストが無い」が「テストが落ちた」として扱われてしまう。
 `--for-revisor` が非 0 で終わるのは **failed が出たとき (1) と内部エラー (2) だけ**。
+
+### 3.4 実行計画 (`augur tests exec-plan` / `ingest` / `seal`)
+
+Revisor が自分でテストを起動するための経路。Augur はバンドルの和集合・依存の閉包・通過の予測可能性から
+ノードの列と起動順を決めて返し、プロセスは起動しない。Revisor がノードを並列に起動して結果を書き、
+Augur がそれを解釈して `RunRecord` に封印する。封印した記録は必須テストの全件が passed のときだけ passed で、
+台帳の `passStreak` / `runs` は更新しない。契約は [interface/execution-plan.md](../interface/execution-plan.md)。
 
 ## 4. 段階的退役 (retirement)
 

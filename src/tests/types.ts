@@ -18,8 +18,33 @@ const repositoryFileSchema = z.string().min(1).superRefine((value, context) => {
   }
 });
 
+const testIdPattern = /^t-[A-Za-z0-9-]+$/;
+
+/** A host resource a test needs; the host policy (Revisor) says which ids exist. */
+export const testResourceSchema = z.object({
+  id: z.string().regex(/^[A-Za-z0-9._-]+$/),
+  mode: z.enum(['shared', 'exclusive']),
+  scope: z.enum(['worktree', 'host', 'service']),
+}).strict();
+
+export const testCostSchema = z.object({
+  cpu: z.number().int().positive().optional(),
+  ramMb: z.number().int().nonnegative().optional(),
+  gpu: z.number().int().nonnegative().optional(),
+  expectedMs: z.number().int().positive().optional(),
+}).strict();
+
+export const testEnvironmentSchema = z.object({
+  profile: z.string().min(1).optional(),
+  os: z.string().min(1).optional(),
+  arch: z.string().min(1).optional(),
+}).strict();
+
+/** Execution declarations (ledger version 2). Every field is optional; see spec/data/test-registry.md §7. */
+export const EXECUTION_DECLARATION_FIELDS = ['role', 'requires', 'cleanupOf', 'resources', 'isolation', 'cost', 'environment'] as const;
+
 export const testRecordSchema = z.object({
-  id: z.string().regex(/^t-[A-Za-z0-9-]+$/),
+  id: z.string().regex(testIdPattern),
   repository: z.string().min(1),
   name: z.string().min(1),
   file: repositoryFileSchema,
@@ -53,6 +78,13 @@ export const testRecordSchema = z.object({
   retiredReason: z.string().optional(),
   tags: z.array(z.string()).optional(),
   note: z.string().optional(),
+  role: z.enum(['test', 'setup', 'cleanup']).optional(),
+  requires: z.array(z.string().regex(testIdPattern)).optional(),
+  cleanupOf: z.string().regex(testIdPattern).optional(),
+  resources: z.array(testResourceSchema).optional(),
+  isolation: z.enum(['declared', 'unknown']).optional(),
+  cost: testCostSchema.optional(),
+  environment: testEnvironmentSchema.optional(),
 }).strict().superRefine((value, context) => {
   if (value.runner === 'command' && value.command === undefined) {
     context.addIssue({
@@ -80,10 +112,23 @@ export const flagResultSchema = z.object({
 
 export const runResultSchema = z.object({
   testId: z.string(),
-  status: z.enum(['passed', 'failed', 'skipped', 'error']),
+  /** `not_run` and `cancelled` appear only in records sealed from an execution plan. */
+  status: z.enum(['passed', 'failed', 'skipped', 'error', 'not_run', 'cancelled']),
   durationMs: z.number().nonnegative(),
   failureMessage: z.string().max(2000).optional(),
   outputTail: z.string().max(4000).optional(),
+  /** Execution-plan node that produced this result. */
+  nodeId: z.string().optional(),
+  /** Machine reason for an error / not_run result (`timed_out`, `tree_changed`, `missing_outcome`, ...). */
+  reason: z.string().optional(),
+  /** Nodes whose failure kept this test from running. */
+  blockedBy: z.array(z.string()).optional(),
+}).strict();
+
+export const runSubjectSchema = z.object({
+  prHeadSha: z.string().regex(/^[0-9a-f]{40,64}$/i),
+  baseSha: z.string().regex(/^[0-9a-f]{40,64}$/i),
+  treeHash: z.string().regex(/^[0-9a-f]{40,64}$/i),
 }).strict();
 
 export const bundleKindSchema = z.enum(['pr', 'domain', 'all', 'ids']);
@@ -111,8 +156,26 @@ export const runRecordSchema = z.object({
     failed: z.number().int().nonnegative(),
     skipped: z.number().int().nonnegative(),
     error: z.number().int().nonnegative(),
+    notRun: z.number().int().nonnegative().optional(),
+    cancelled: z.number().int().nonnegative().optional(),
   }).strict(),
   status: z.enum(['passed', 'failed', 'error']),
+  /** Present on records sealed from an execution plan (`augur tests seal`). */
+  plan: z.object({
+    executionPlanId: z.string(),
+    planDigest: z.string(),
+    definitionDigest: z.string(),
+    generation: z.number().int().nonnegative(),
+    subject: runSubjectSchema,
+    bundles: z.array(z.string()),
+    requiredTestIds: z.array(z.string()),
+  }).strict().optional(),
+  nodes: z.array(z.object({
+    nodeId: z.string(),
+    nodeRunId: z.string().nullable(),
+    termination: z.string(),
+    durationMs: z.number().nonnegative(),
+  }).strict()).optional(),
   verdict: verdictSchema.optional(),
   flag: flagResultSchema.optional(),
   evidence: z.array(z.object({
@@ -241,6 +304,8 @@ export type TestRecord = z.infer<typeof testRecordSchema>;
 export type Verdict = z.infer<typeof verdictSchema>;
 export type FlagResult = z.infer<typeof flagResultSchema>;
 export type RunResult = z.infer<typeof runResultSchema>;
+export type RunSubject = z.infer<typeof runSubjectSchema>;
+export type TestResource = z.infer<typeof testResourceSchema>;
 export type BundleKind = z.infer<typeof bundleKindSchema>;
 export type RunRecord = z.infer<typeof runRecordSchema>;
 export type AuthoringBrief = z.infer<typeof authoringBriefSchema>;
