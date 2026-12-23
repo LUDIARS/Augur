@@ -98,6 +98,33 @@ describe('reviewPlan', () => {
     expect(byId.get('security_review')).toBe(false);
   });
 
+  // A lock file is classified as `generated`, so the kinds alone read as "nothing
+  // executable moved", while the bump is what brings vulnerable third-party code in.
+  it('leaves the vulnerability pass to the caller on a dependency-only change', () => {
+    const lockOnly = {
+      kinds: ['generated'],
+      changedFiles: 1,
+      changedLines: 40,
+      docsOnly: false,
+      touchesSpec: false,
+      runtimeSurfaces: [],
+    };
+    const proposed = (dependencyOnly?: boolean): string[] =>
+      planFor(
+        request({
+          changeProfile: {
+            ...lockOnly,
+            ...(dependencyOnly === undefined ? {} : { dependencyOnly }),
+          },
+        }),
+      ).stages.map((stage) => stage.id);
+
+    expect(proposed(true)).toEqual(['anatomia_code_analysis']);
+    // Other generated output, and a caller that predates the field, are unchanged.
+    expect(proposed(false)).toEqual(['anatomia_code_analysis', 'security_review']);
+    expect(proposed()).toEqual(['anatomia_code_analysis', 'security_review']);
+  });
+
   it('never proposes a decision about a mandatory stage', () => {
     const plan = planFor(request());
     const mandatory = [
