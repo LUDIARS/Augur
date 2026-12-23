@@ -1,9 +1,23 @@
 #include "contracts/summary.hpp"
 
+#include "contracts/paths.hpp"
+#include "contracts/project.hpp"
+
+#include <algorithm>
+
 namespace augur {
 
-// contracts の担当が実装する (native/README.md の分担)。それまでは「契約の無いリポ」として振る舞う
-bool has_script_contracts(const std::string&) { return false; }
+bool has_script_contracts(const std::string& project_dir) {
+    const auto manifest = contracts::load_contracts_manifest(project_dir);
+    if (!manifest || !manifest.value()) return false;
+    const auto& entries = manifest.value()->contracts;
+    // 条件の側だけが TS でも、読むには TypeScript の構文解析が要る
+    return std::any_of(entries.begin(), entries.end(), [](const contracts::ContractEntry& entry) {
+        return !contracts::is_cpp_path(entry.file) || !contracts::is_cpp_path(entry.module);
+    });
+}
+
+// 集計はこれから。それまでは「契約の無いリポ」として振る舞う
 std::optional<zod::Json> contracts_for_run(const std::string&, const std::string&,
                                            const std::string&) {
     return std::nullopt;
