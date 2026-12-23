@@ -183,7 +183,7 @@ Expected<std::optional<Json>> PlanStore::get(const std::string& id) const {
     for (const char* folder : {"test-plans/", "plans/"}) {
         const std::string path = resolve_path(data_dir, folder + id + ".json");
         if (!file_exists(path)) continue;
-        AUGUR_TRY(const Json raw, read_exact_json(path));
+        AUGUR_TRY(const Json raw, read_json(path));
         AUGUR_TRY(Json record, parse_with(stored_schema(), unwrap_legacy(raw)));
         return std::optional<Json>(std::move(record));
     }

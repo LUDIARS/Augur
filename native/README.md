@@ -47,11 +47,12 @@ node native/parity/run.mjs --native native/build/ninja-dev/src/app/augur
 | `app` | 入口、引数、コマンドの表、Node 版への引き渡し | できた |
 | `ledger` | 台帳・実行・記録・報告・退役・flag・evidence | できた |
 | `planning` | `plan`、`review-plan` | できた |
-| `authoring` | `tests plan・author・register・latency` | これから |
-| `contracts` | `contracts`、C++ への差し込み | これから |
+| `authoring` | `tests plan・author・register・latency` | できた |
+| `contracts` | `contracts`、C++ への差し込み (TS・JS への差し込みは Node 版へ渡す) | できた |
 | `mcp` | stdio の MCP | これから |
 
-向きは `app → mcp → authoring → ledger → contracts → anatomia → config・model → support`。`planning` は `support` だけに乗る。
+向きは `app → mcp → authoring → ledger → contracts → anatomia → config・model → support`。`planning` は `support` だけに乗り、
+`authoring` は `planning` の判断も使う。
 
 コマンドを移すときは、その部の `commands.cpp` の表に 1 行足す。表に無いコマンドは、Node 版 (`bin/augur-node.mjs`) にそのまま渡る。
 
@@ -62,4 +63,6 @@ node native/parity/run.mjs --native native/build/ninja-dev/src/app/augur
 - 並べ替えは、TS が `localeCompare` なら `locale_compare`、引数なしの `sort()` なら `lapilli::text::JsLess`。
 - 文字数は UTF-16 で数える。子プロセスの出力や人の文を切るときは `support/js_text` の `js_cut`、それを含む JSON を書くときは同じ所の
   `stringify` を使う (絵文字の途中で切れたときの `\ude00` まで Node 版と同じになる)。
+- 検査で落ちたとき、画面には最初の 1 件を "項目: 理由" で出す。Node 版が `Error#message` をそのまま使う所では `issue_list` で
+  zod と同じ一覧にする。
 - 正規表現の部品・ICU・YAML の部品は使わない。

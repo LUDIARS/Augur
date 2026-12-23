@@ -108,10 +108,7 @@ std::string repo_argument(const Invocation& invocation, const Io& io) {
 
 void emit(const Invocation& invocation, const Io& io, const zod::Json& value,
           std::string_view text) {
-    if (invocation.args.has("--json"))
-        io.out(stringify(value, 2) + "\n");
-    else
-        io.out(to_well_formed(std::string(text)));
+    io.out(invocation.args.has("--json") ? stringify(value, 2) + "\n" : std::string(text));
 }
 
 Expected<std::string> require_positional(const Invocation& invocation, std::size_t index,

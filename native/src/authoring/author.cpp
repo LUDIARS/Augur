@@ -21,11 +21,6 @@ namespace {
 
 using Ids = std::set<std::string, lapilli::text::JsLess>;
 
-// ある 1 件だけの失敗の文。schema で落ちたときは、Node 版は ZodError#message をそのまま書く
-std::string message_of(const Error& error) {
-    return error.issues.empty() ? error.message : zod_error_message(error.issues, Json::object());
-}
-
 // リポの中の、あるファイル。無ければ空。リポの外を指すものは失敗
 Expected<std::optional<std::string>> repository_file(const std::string& repo_path,
                                                      const std::string& file) {
@@ -242,7 +237,7 @@ private:
                 continue;
             }
             if (stop) return Unexpected(test.error());
-            fail(text_of(target, "key"), message_of(test.error()));
+            fail(text_of(target, "key"), issue_list(test.error()));
             dropped_.push_back({{"target", target}, {"reason", "author_failed"}});
         }
         return Done{};
@@ -269,7 +264,7 @@ private:
             if (!regressions.contains(id) || before_failed_.contains(id)) continue;
             fail(target_key(id), run.has_value()
                                      ? "pre-fix run did not fail"
-                                     : "pre-fix verification failed: " + message_of(run.error()));
+                                     : "pre-fix verification failed: " + issue_list(run.error()));
         }
     }
 };

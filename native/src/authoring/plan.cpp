@@ -20,10 +20,6 @@ namespace {
 
 Error input_error(std::string message) { return failed(std::move(message), 1); }
 
-std::string message_of(const Error& error, const Json& input) {
-    return error.issues.empty() ? error.message : zod_error_message(error.issues, input);
-}
-
 const zod::Schema& input_schema() {
     using namespace zod;
     static const SchemaPtr instance = [] {
@@ -77,7 +73,7 @@ Expected<Json> parse_analysis(const Json& raw) {
     auto parsed = parse_with(*pr_review_schema(), raw);
     if (!parsed)
         return Unexpected(input_error("analysis does not satisfy the PrDiffReview contract: " +
-                                      message_of(parsed.error(), raw)));
+                                      issue_list(parsed.error())));
     return parsed;
 }
 
@@ -88,7 +84,7 @@ Expected<Json> analysis_for(const Json& source, const std::string& repo_path,
         return Unexpected(
             input_error("experience planning requires analysis for program-domain placement"));
     if (source.contains("analysisFile")) {
-        const auto raw = read_exact_json(resolve_path(text_of(source, "analysisFile")));
+        const auto raw = read_json(resolve_path(text_of(source, "analysisFile")));
         if (!raw)
             return Unexpected(
                 input_error("analysis file is not valid JSON: " + raw.error().message));
@@ -317,13 +313,13 @@ Expected<Json> create_test_plan(const std::string& repo_path, const Json& raw_so
                                 const PlanDependencies& dependencies) {
     const Json raw{{"repoPath", repo_path}, {"source", raw_source}};
     const auto parsed = parse_with(input_schema(), raw);
-    if (!parsed) return Unexpected(input_error(message_of(parsed.error(), raw)));
+    if (!parsed) return Unexpected(input_error(issue_list(parsed.error())));
     const Json source = parsed->at("source");
 
     Workspace workspace;
     workspace.repo_path = resolve_path(repo_path);
     AUGUR_TRY(workspace.config, load_tests_config(workspace.repo_path));
-    AUGUR_TRY(workspace.layout, load_layout(workspace.repo_path, workspace.config));
+    workspace.layout = layout_of(workspace.config);
     AUGUR_TRY(workspace.registry, load_registry(workspace.repo_path));
     AUGUR_TRY(workspace.program, dependencies.domains(workspace.repo_path));
     if (source.at("type") == "incident")

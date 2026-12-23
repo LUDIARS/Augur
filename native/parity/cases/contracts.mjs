@@ -1,5 +1,7 @@
 import { rmSync, symlinkSync } from "node:fs";
 
+export const ported = true; // every case below matches in the C++ edition; CI checks it
+
 // contracts lint / report / runtime and inject, for projects whose contracts name C++ files.
 // Projects with TypeScript contracts are handed to the Node edition as a whole; the
 // `handover` cases check that the hand-over keeps stdout, stderr and the exit code.

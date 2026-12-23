@@ -4,6 +4,7 @@
 #include "contracts/paths.hpp"
 #include "contracts/report.hpp"
 #include "contracts/summary.hpp"
+#include "support/js_text.hpp"
 
 #include "lapilli/json.hpp"
 
@@ -97,11 +98,11 @@ Expected<int> report(const Invocation& invocation, const Io& io) {
                " contract event(s) had no readable timestamp\n");
     if (acceptance) {
         AUGUR_TRY(const Json items, contracts::to_acceptance_report(summary));
-        io.out(lapilli::json::stringify(items, 2) + "\n");
+        io.out(stringify(items, 2) + "\n");
     } else if (json) {
         Json out{{"project", project}, {"logs", collected.logs_dir}};
         out.update(summary);
-        io.out(lapilli::json::stringify(out, 2) + "\n");
+        io.out(stringify(out, 2) + "\n");
     } else {
         io.out(markdown ? contracts::format_contracts_markdown(summary)
                         : contracts::format_contracts_text(summary));

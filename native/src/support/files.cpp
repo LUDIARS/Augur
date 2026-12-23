@@ -142,7 +142,7 @@ Expected<Done> replace_text(std::string_view path, std::string_view text) {
 Expected<zod::Json> read_json(std::string_view path) {
     AUGUR_TRY(const std::string text, read_text(path));
     std::string why;
-    auto value = js_parse(text, &why);
+    auto value = js_parse(text, &why, LoneSurrogates::keep);
     if (!value) return Unexpected(failed(why));
     return std::move(*value);
 }

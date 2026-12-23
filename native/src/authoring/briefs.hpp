@@ -6,12 +6,12 @@
 
 namespace augur::authoring {
 
-// 対象のファイル名を決めるのに要る設定。設定の runners の最初の名前は、書いた順で決まる
+// 対象のファイル名を決めるのに要る設定
 struct Layout {
     std::optional<std::string> new_test_path;
-    std::string first_runner; // 無ければ空
+    std::string first_runner; // 設定の runners に最初に書いた名前。無ければ空
 };
-Expected<Layout> load_layout(const std::string& repo_path, const TestsConfig& config);
+Layout layout_of(const TestsConfig& config);
 
 Expected<Json> materialize_target(const Candidate& candidate, const TestRecords& registry,
                                   const Layout& layout, const Json& program);

@@ -46,7 +46,7 @@ const zod::Schema& schema() {
                 if (seen.insert(id).second) continue;
                 ctx.push(index);
                 ctx.push("id");
-                ctx.add("duplicate contract id '" + id + "'");
+                ctx.add_located("duplicate contract id '" + id + "'");
                 ctx.pop();
                 ctx.pop();
             }
