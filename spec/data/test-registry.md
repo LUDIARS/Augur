@@ -8,7 +8,7 @@ tags:
   - test-lifecycle
   - schema
   - persistence
-updated: 2026-10-17
+updated: 2026-12-23
 ---
 
 # テスト台帳・実行キャッシュ・バス設定 (データ)
@@ -90,6 +90,36 @@ entity id はモジュールの畳み方が変わるたびに変わる不透明�
 
 `status` の遷移は [feature/test-lifecycle.md](../feature/test-lifecycle.md) §4。
 
+### 2.2 実行宣言 (台帳 version 2)
+
+実行計画 ([interface/execution-plan.md](../interface/execution-plan.md)) が順序と並列実行を決めるための欄。
+すべて任意で、使うには `tests.config.json` の `version` を 2 にする。
+
+```ts
+interface TestRecord {
+  // …§2 の欄に加えて
+  role?: "test" | "setup" | "cleanup";   // 既定 "test"。setup / cleanup はバンドルから直接は選ばれない
+  requires?: string[];                    // 先に成功していなければならないレコードの id
+  cleanupOf?: string;                     // role=cleanup のとき、対応する setup の id
+  resources?: Array<{
+    id: string;                           // ホスト方針にある資源 ID
+    mode: "shared" | "exclusive";
+    scope: "worktree" | "host" | "service";
+  }>;
+  isolation?: "declared" | "unknown";     // 既定 "unknown" (単独で実行)。"declared" = 宣言した資源のほかに共有状態を持たない
+  cost?: { cpu?: number; ramMb?: number; gpu?: number; expectedMs?: number };
+  environment?: { profile?: string; os?: string; arch?: string };
+}
+```
+
+- `role: setup` / `cleanup` は合否の必須集合に入らない。`requires` でたどられたとき、または計画に入った
+  setup を `cleanupOf` で指しているときだけ計画に入る。
+- cleanup は `requires` を持てない。対応する setup に依存する全ノードの後に、成否にかかわらず走る。
+- `isolation: declared` は PR がそのレコードの実行宣言を変えた審査では効かない (base 側の宣言と比べる)。
+- `augur tests lint` は、version が 1 のままの実行宣言、未登録・retired・cleanup を指す `requires`、
+  setup を指さない `cleanupOf`、`requires` の循環を報告する。
+- `augur tests run` は `requires` / setup / cleanup を扱わず、そうしたレコードを含むバンドルを断る。
+
 ### 2.1 台帳は「対象リポの内容」であって信頼済み入力ではない
 
 `tests.jsonl` は対象リポで追跡されるファイルなので、**PR のブランチが書き換えられる**。
@@ -112,7 +142,7 @@ Augur はそれを読んでプロセスを起動し、ファイルを消す。�
 
 ```jsonc
 {
-  "version": 1,
+  "version": 1,                  // 1 | 2。実行宣言 (§2.2) を使うときは 2
   "repository": "LUDIARS/Augur",
   "defaultBus": "local",
   "runners": {
@@ -205,13 +235,22 @@ interface RunRecord {
   durationMs: number;
   results: Array<{
     testId: string;
-    status: "passed" | "failed" | "skipped" | "error";
+    status: "passed" | "failed" | "skipped" | "error" | "not_run" | "cancelled";  // 後ろ 2 つは封印した記録だけ
     durationMs: number;
+    nodeId?: string;             // 封印した記録: 結果を出したノード
+    reason?: string;             // 封印した記録: "timed_out" / "tree_changed" / "missing_outcome" など
+    blockedBy?: string[];        // 封印した記録: not_run の原因になったノード
     failureMessage?: string;     // 先頭 2000 文字
     outputTail?: string;         // stdout+stderr 末尾 4000 文字
   }>;
-  summary: { total: number; passed: number; failed: number; skipped: number; error: number };
+  summary: { total: number; passed: number; failed: number; skipped: number; error: number; notRun?: number; cancelled?: number };
   status: "passed" | "failed" | "error";   // error = ランナー自体が動かなかった
+  plan?: {                       // `augur tests seal` が確定した記録だけが持つ (interface/execution-plan.md §6)
+    executionPlanId: string; planDigest: string; definitionDigest: string; generation: number;
+    subject: { prHeadSha: string; baseSha: string; treeHash: string };
+    bundles: string[]; requiredTestIds: string[];
+  };
+  nodes?: Array<{ nodeId: string; nodeRunId: string | null; termination: string; durationMs: number }>;
   verdict?: Verdict;
   flag?: FlagResult;
   evidence?: Array<{ testId: string; targetKind: "scenario" | "use_case"; targetId: string; evidenceId: string; at: string }>;
