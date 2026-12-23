@@ -38,6 +38,8 @@ node native/parity/run.mjs --record    # 記録を作り直す (Node 版を直�
 | MCP の道具の名前に `toString` などを渡したとき、`disabled` ではなく `not found` と答える | Node 版の表が JS のオブジェクトなので起きる。どちらも同じ失敗の形 |
 | MCP で 1 行が 10 MB を超えても読む | Node 版の部品は接続を閉じる |
 | MCP の `augur_tests_report` と `augur_tests_flag` が、C++ の契約だけを持つリポで契約のまとめを付ける | Node 版の MCP は C++ の構文解析を用意しないので、まとめが黙って落ちる。CLI の `tests report` とは C++ 版の方が同じになる |
+| Windows で、ほかのプログラムが台帳の lock を消している途中に当たったとき、少し待って取り直す | Node 版は `EACCES` で落ちる |
+| 実行計画から `tests` の項目を抜き、`planDigest` を計算し直したものを `ingest`・`seal` に渡すと、終了コード 2 で終わる | Node 版は名前の無いテストとして続ける。Augur が出す計画では起きない |
 
 ## Augur 自身の契約
 
