@@ -29,13 +29,13 @@ Json matching(const Json& list, Test test) {
     std::copy_if(list.begin(), list.end(), std::back_inserter(out), test);
     return out;
 }
-Json evidence_of(const Json& plan, std::string_view type) {
+Json evidence_of(const Json& plan, const std::string& type) {
     return matching(plan.at("evidence"), [&](const Json& item) { return item.at("type") == type; });
 }
-Json of_kind(const Json& plan, std::string_view kind) {
+Json of_kind(const Json& plan, const std::string& kind) {
     return matching(suggestions(plan), [&](const Json& item) { return item.at("kind") == kind; });
 }
-Json with_metric(const Json& plan, std::string_view metric) {
+Json with_metric(const Json& plan, const std::string& metric) {
     return matching(suggestions(plan), [&](const Json& item) {
         return item.contains("budget") && item.at("budget").at("metric") == metric;
     });
