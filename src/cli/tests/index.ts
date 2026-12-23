@@ -2,6 +2,7 @@ import { createTestOperations, type TestOperations } from '../../operations/test
 import { flagValue, parseArgv, UsageError } from '../args.ts';
 import type { CliIo } from '../main.ts';
 import { authorCommand } from './author.ts';
+import { execPlanCommand, ingestCommand, sealCommand } from './exec-plan.ts';
 import { flagCommand } from './flag.ts';
 import { latencyCommand } from './latency.ts';
 import { lintCommand } from './lint.ts';
@@ -26,6 +27,9 @@ const COMMANDS = {
   plan: planCommand,
   author: authorCommand,
   run: runCommand,
+  'exec-plan': execPlanCommand,
+  ingest: ingestCommand,
+  seal: sealCommand,
   report: reportCommand,
   verdict: verdictCommand,
   flag: flagCommand,

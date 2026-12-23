@@ -69,6 +69,9 @@ export async function flagRun(
 }
 
 export function assertFlagPreconditions(run: RunRecord): void {
+  // A record sealed from an execution plan was launched by Revisor itself; whether it may also
+  // serve as an external verification is undecided (spec/interface/execution-plan.md §11).
+  if (run.plan !== undefined) throw new FlagPreconditionError('a run sealed from an execution plan cannot be flagged');
   if (run.status !== 'passed') throw new FlagPreconditionError('run status must be passed before flagging');
   if (run.verdict?.decision !== 'accept') throw new FlagPreconditionError('an accept verdict is required before flagging');
 }

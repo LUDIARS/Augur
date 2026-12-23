@@ -1,13 +1,14 @@
 import type { TestOperations } from '../../operations/tests.ts';
 import { parseBundle } from '../../tests/bundle.ts';
 import { EmptyBundleError } from '../../tests/run.ts';
-import { flagValue, hasFlag, rejectUnknownFlags, UsageError } from '../args.ts';
+import { flagValue, flagValues, hasFlag, rejectUnknownFlags, UsageError } from '../args.ts';
 import { repoPath, type TestCliContext } from './common.ts';
 
 export async function runCommand(context: TestCliContext, operations: TestOperations): Promise<number> {
   rejectUnknownFlags(context.args, ['--repo', '--bundle', '--head', '--bus', '--cached', '--no-promote', '--for-revisor', '--json']);
   const bundle = flagValue(context.args, '--bundle');
   if (bundle === undefined) throw new UsageError('--bundle is required');
+  if (flagValues(context.args, '--bundle').length > 1) throw new UsageError('--bundle was given more than once');
   try {
     parseBundle(bundle);
   } catch (error) {
@@ -37,7 +38,7 @@ export async function runCommand(context: TestCliContext, operations: TestOperat
 
 function formatRun(run: Awaited<ReturnType<TestOperations['run']>>): string {
   const lines = [`Augur test run — ${run.status}`];
-  for (const result of run.results) lines.push(`  ${{ passed: '✔', failed: '✘', skipped: '–', error: '!' }[result.status]} ${result.testId} ${result.durationMs}ms`);
+  for (const result of run.results) lines.push(`  ${{ passed: '✔', failed: '✘', skipped: '–', error: '!', not_run: '·', cancelled: '·' }[result.status]} ${result.testId} ${result.durationMs}ms`);
   lines.push(`run: ${run.runId}`);
   return `${lines.join('\n')}\n`;
 }
