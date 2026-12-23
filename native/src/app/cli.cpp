@@ -1,8 +1,7 @@
 #include "app/command.hpp"
 #include "app/handover.hpp"
 #include "support/files.hpp"
-
-#include "lapilli/json.hpp"
+#include "support/js_text.hpp"
 
 #include <algorithm>
 #include <array>
@@ -110,9 +109,9 @@ std::string repo_argument(const Invocation& invocation, const Io& io) {
 void emit(const Invocation& invocation, const Io& io, const zod::Json& value,
           std::string_view text) {
     if (invocation.args.has("--json"))
-        io.out(lapilli::json::stringify(value, 2) + "\n");
+        io.out(stringify(value, 2) + "\n");
     else
-        io.out(text);
+        io.out(to_well_formed(std::string(text)));
 }
 
 Expected<std::string> require_positional(const Invocation& invocation, std::size_t index,

@@ -1,7 +1,10 @@
 #include "app/command.hpp"
+#include "ledger/fields.hpp"
+#include "ledger/operations.hpp"
 #include "ledger/registry.hpp"
 #include "ledger/run_store.hpp"
 #include "model/records.hpp"
+#include "support/js_text.hpp"
 
 #include <algorithm>
 #include <array>
@@ -16,10 +19,6 @@ using zod::Json;
 std::string pad(std::string text, std::size_t width) {
     if (text.size() < width) text.resize(width, ' ');
     return text;
-}
-
-bool includes(const Json& list, const std::string& item) {
-    return std::find(list.begin(), list.end(), Json(item)) != list.end();
 }
 
 Expected<int> list(const Invocation& invocation, const Io& io) {
@@ -99,10 +98,49 @@ Expected<int> show(const Invocation& invocation, const Io& io) {
     return 0;
 }
 
+const char* symbol(const std::string& status) {
+    return status == "passed" ? "✔" : status == "failed" ? "✘" : status == "skipped" ? "–" : "!";
+}
+
+Expected<int> run(const Invocation& invocation, const Io& io) {
+    AUGUR_TRY(const AugurConfig config, load_config(io.home));
+    const Args& args = invocation.args;
+    AUGUR_TRY([[maybe_unused]] const Done allowed,
+              args.allow_only({"--repo", "--bundle", "--head", "--bus", "--cached", "--no-promote",
+                               "--for-revisor", "--json"}));
+    RunInput input;
+    AUGUR_TRY(input.bundle, args.require("--bundle"));
+    input.repo_path = repo_argument(invocation, io);
+    input.head = args.value("--head");
+    input.bus = args.value("--bus");
+    input.cached = args.has("--cached");
+    input.promote = !args.has("--no-promote");
+    input.for_revisor = args.has("--for-revisor");
+    const auto finished = operations::run(config, input);
+    if (!finished) {
+        constexpr int empty_bundle = 3;
+        if (finished.error().exit_code != empty_bundle) return Unexpected(finished.error());
+        io.out(args.has("--json")
+                   ? stringify({{"empty", true}, {"message", finished.error().message}}) + "\n"
+                   : "No registered tests selected.\n");
+        return input.for_revisor ? 0 : empty_bundle;
+    }
+    const RunRecord& record = finished.value();
+    const std::string& status = text_at(record, "status");
+    std::string text = "Augur test run — " + status + "\n";
+    for (const Json& result : record.at("results"))
+        text += std::string("  ") + symbol(text_at(result, "status")) + " " +
+                text_at(result, "testId") + " " + stringify(result.at("durationMs")) + "ms\n";
+    emit(invocation, io, record, text + "run: " + text_at(record, "runId") + "\n");
+    if (status == "error") return 2;
+    return input.for_revisor && status == "failed" ? 1 : 0;
+}
+
 constexpr std::array commands{
     Command{"tests list", list},
     Command{"tests lint", lint},
     Command{"tests show", show},
+    Command{"tests run", run},
 };
 
 } // namespace
