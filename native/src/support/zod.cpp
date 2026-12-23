@@ -1,5 +1,7 @@
 #include "support/zod.hpp"
 
+#include "support/js_text.hpp"
+
 #include "lapilli/text.hpp"
 
 #include <algorithm>
@@ -322,12 +324,12 @@ std::optional<Json> StringSchema::parse(const Json* value, Context& ctx) const {
         switch (check.kind) {
             case Check::trim: s = lapilli::text::js_trim(s); break;
             case Check::min:
-                if (static_cast<double>(lapilli::text::js_length(s)) < check.value)
+                if (static_cast<double>(js_length(s)) < check.value)
                     ctx.add("String must contain at least " + js_number(check.value) +
                             " character(s)");
                 break;
             case Check::max:
-                if (static_cast<double>(lapilli::text::js_length(s)) > check.value)
+                if (static_cast<double>(js_length(s)) > check.value)
                     ctx.add("String must contain at most " + js_number(check.value) +
                             " character(s)");
                 break;

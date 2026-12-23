@@ -60,5 +60,6 @@ node native/parity/run.mjs --native native/build/ninja-dev/src/app/augur
 - 失敗は `Expected<T>` で返し、終了コードは `Error::exit_code` に入れる。画面に出すのは `app/cli.cpp` だけ。
 - 台帳・記録・計画は schema を通した `Json` のまま持つ。キーは定義の順に並ぶので、そのまま書けば Node 版と同じになる。
 - 並べ替えは、TS が `localeCompare` なら `locale_compare`、引数なしの `sort()` なら `lapilli::text::JsLess`。
-- 文字数は UTF-16 で数える (`lapilli::text::js_slice`・`js_length`)。
+- 文字数は UTF-16 で数える。子プロセスの出力や人の文を切るときは `support/js_text` の `js_cut`、それを含む JSON を書くときは同じ所の
+  `stringify` を使う (絵文字の途中で切れたときの `\ude00` まで Node 版と同じになる)。
 - 正規表現の部品・ICU・YAML の部品は使わない。
