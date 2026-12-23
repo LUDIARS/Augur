@@ -13,8 +13,10 @@
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
-#include <shellapi.h>
+// clang-format off: shellapi.h は windows.h の後でないと読めない
 #include <windows.h>
+#include <shellapi.h>
+// clang-format on
 #endif
 
 namespace {

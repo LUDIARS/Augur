@@ -29,10 +29,14 @@ LAPILLI_TEST("失敗の文は Node の fs と同じ") {
 }
 
 LAPILLI_TEST("パスは node:path の resolve と同じに畳む") {
-    LAPILLI_CHECK_EQ(augur::resolve_path("/a/b", "../c/./d/"), std::string("/a/c/d"));
-    LAPILLI_CHECK_EQ(augur::resolve_path("/a/b", "/x"), std::string("/x"));
-    LAPILLI_CHECK_EQ(augur::resolve_path("/a/b", ""), std::string("/a/b"));
-    LAPILLI_CHECK_EQ(augur::resolve_path("/a", "../../.."), std::string("/"));
+    // Windows では、作業フォルダのドライブが付き、区切りが \\ になる
+    const auto here = [](const char* path) {
+        return augur::from_path(std::filesystem::absolute(path).make_preferred());
+    };
+    LAPILLI_CHECK_EQ(augur::resolve_path("/a/b", "../c/./d/"), here("/a/c/d"));
+    LAPILLI_CHECK_EQ(augur::resolve_path("/a/b", "/x"), here("/x"));
+    LAPILLI_CHECK_EQ(augur::resolve_path("/a/b", ""), here("/a/b"));
+    LAPILLI_CHECK_EQ(augur::resolve_path("/a", "../../.."), here("/"));
 }
 
 LAPILLI_TEST("置き換えて書き、一時ファイルを残さない") {

@@ -62,14 +62,15 @@ LAPILLI_TEST("登録し直しても履歴は残る") {
 
 LAPILLI_TEST("リポの外へ出るファイルは通さない") {
     const Repo repo;
-    std::filesystem::create_symlink("/", augur::to_path(repo.path + "/test/link"));
+    std::filesystem::create_directory_symlink(std::filesystem::temp_directory_path(),
+                                              augur::to_path(repo.path + "/test/link"));
     LAPILLI_CHECK(augur::validate_repository_file(repo.path, "test/a.ts").empty());
     LAPILLI_CHECK_EQ(augur::validate_repository_file(repo.path, "../x").at(0),
                      std::string("file must not contain .."));
     LAPILLI_CHECK_EQ(augur::validate_repository_file(repo.path, "test/none.ts").at(0),
                      std::string("file does not exist"));
     LAPILLI_CHECK(augur::validate_repository_file(repo.path, "test/new.ts", false).empty());
-    LAPILLI_CHECK_EQ(augur::validate_repository_file(repo.path, "test/link/tmp", false).at(0),
+    LAPILLI_CHECK_EQ(augur::validate_repository_file(repo.path, "test/link/new.ts", false).at(0),
                      std::string("file resolves outside repository through a symlink"));
     LAPILLI_CHECK_EQ(augur::validate_repository_file(repo.path, "test").at(0),
                      std::string("file is not a regular file"));

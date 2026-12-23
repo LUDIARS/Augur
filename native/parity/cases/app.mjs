@@ -1,6 +1,8 @@
 // Entry point: dispatch, usage text, exit codes for mistakes made before any command runs.
 const usage = (name, argv, extra = {}) => ({ name, argv, setup: (box) => box.repository(), ...extra });
 
+export const ported = true; // every case below matches in the C++ edition; CI checks it
+
 export default [
   usage("no command prints usage", []),
   usage("help prints usage", ["help"]),

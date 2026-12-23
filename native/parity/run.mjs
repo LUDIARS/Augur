@@ -5,7 +5,8 @@
 //   node native/parity/run.mjs --native <augur executable>   C++ edition against the golden files
 //   node native/parity/run.mjs --node                        Node edition against them: are they current and stable?
 //   node native/parity/run.mjs --record                      rewrite them from the Node edition
-//   options: [--unit planning] [--case text] [--jobs n] [--verbose] [--keep]
+//   options: [--unit planning] [--ported] [--case text] [--jobs n] [--verbose] [--keep]
+//   --ported keeps the units whose case file says `export const ported = true` (what CI checks)
 //
 // A command the C++ edition hands to the Node edition would agree with it trivially, so the
 // hand-over is switched off (AUGUR_NO_HANDOVER) unless the case says `handover: true`.
@@ -26,7 +27,9 @@ const cases = [];
 for (const file of readdirSync(new URL("./cases/", import.meta.url)).filter((name) => name.endsWith(".mjs")).sort()) {
   const unit = file.slice(0, -4);
   if (options.unit !== undefined && options.unit !== unit) continue;
-  for (const item of (await import(`./cases/${file}`)).default) cases.push({ ...item, unit });
+  const module = await import(`./cases/${file}`);
+  if (options.ported && module.ported !== true) continue;
+  for (const item of module.default) cases.push({ ...item, unit });
 }
 const selected = cases.filter((item) => options.case === undefined || item.name.includes(options.case));
 const names = new Set(selected.map((item) => `${item.unit}/${item.name}`));
@@ -140,10 +143,10 @@ function firstDifference(expected, actual) {
 }
 
 function parseOptions(argv) {
-  const out = { jobs: Math.max(1, Math.floor(availableParallelism() / 2)), node: false, record: false, keep: false, verbose: false };
+  const out = { jobs: Math.max(1, Math.floor(availableParallelism() / 2)), ported: false, node: false, record: false, keep: false, verbose: false };
   for (let index = 0; index < argv.length; index += 1) {
     const name = argv[index].replace(/^--/, "");
-    if (name === "node" || name === "record" || name === "keep" || name === "verbose") out[name] = true;
+    if (typeof out[name] === "boolean") out[name] = true;
     else if (["native", "unit", "case", "jobs"].includes(name) && argv[index + 1] !== undefined) out[name] = argv[++index];
     else throw new Error(`unknown option ${argv[index]}`);
   }
