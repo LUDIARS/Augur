@@ -110,5 +110,6 @@ LAPILLI_TEST("リンクでリポの外へ出るファイルは読まない") {
     LAPILLI_CHECK_EQ(contracts::read_project_file(project.path, "link.hpp").error().message,
                      std::string("contract path leaves project: link.hpp"));
     LAPILLI_CHECK_EQ(contracts::real_path(project.path + "/none/x").error().message,
-                     "ENOENT: no such file or directory, lstat '" + project.path + "/none'");
+                     "ENOENT: no such file or directory, lstat '" +
+                         augur::resolve_path(project.path, "none") + "'");
 }
