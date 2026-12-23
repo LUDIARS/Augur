@@ -3,6 +3,7 @@
 #include <cerrno>
 #include <cstdio>
 #include <fstream>
+#include <optional>
 #include <sstream>
 #include <system_error>
 #include <thread>
@@ -24,9 +25,9 @@ namespace fs = std::filesystem;
 
 namespace {
 
-// Node (libuv) の名前と文。ここに無いものは OS の文で出す
+// Node (libuv) の名前と文。ここに無いものは OS の文で出す。read と write の文には、場所が付かない
 std::string node_message(const std::error_code& error, std::string_view operation,
-                         std::string_view path) {
+                         std::optional<std::string_view> path) {
     std::string reason;
     if (error == std::errc::no_such_file_or_directory)
         reason = "ENOENT: no such file or directory";
@@ -42,11 +43,11 @@ std::string node_message(const std::error_code& error, std::string_view operatio
         reason = "ENOSPC: no space left on device";
     else
         reason = error.message();
-    return reason + ", " + std::string(operation) +
-           (path.empty() ? "" : " '" + std::string(path) + "'");
+    return reason + ", " + std::string(operation) + (path ? " '" + std::string(*path) + "'" : "");
 }
 
-Unexpected io_failure(std::error_code error, std::string_view operation, std::string_view path) {
+Unexpected io_failure(std::error_code error, std::string_view operation,
+                      std::optional<std::string_view> path = std::nullopt) {
     if (!error) error = std::make_error_code(std::errc::io_error);
     return Unexpected(failed(node_message(error, operation, path)));
 }
@@ -93,13 +94,13 @@ Expected<std::string> read_text(std::string_view path) {
     const fs::path file = to_path(path);
     std::error_code error;
     if (fs::is_directory(file, error))
-        return io_failure(std::make_error_code(std::errc::is_a_directory), "read", {});
+        return io_failure(std::make_error_code(std::errc::is_a_directory), "read");
     errno = 0;
     std::ifstream input(file, std::ios::binary);
     if (!input) return io_failure(last_error(), "open", path);
     std::ostringstream bytes;
     bytes << input.rdbuf();
-    if (input.bad()) return io_failure(last_error(), "read", {});
+    if (input.bad()) return io_failure(last_error(), "read");
     return lapilli::text::sanitize_utf8(std::move(bytes).str());
 }
 
@@ -109,7 +110,7 @@ Expected<Done> write_text(std::string_view path, std::string_view text) {
     if (!output) return io_failure(last_error(), "open", path);
     output.write(text.data(), static_cast<std::streamsize>(text.size()));
     output.close();
-    if (!output) return io_failure(last_error(), "write", {});
+    if (!output) return io_failure(last_error(), "write");
     return Done{};
 }
 

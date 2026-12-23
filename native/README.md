@@ -45,8 +45,8 @@ node native/parity/run.mjs --native native/build/ninja-dev/src/app/augur
 | `model` | 台帳と実行記録の形 | できた |
 | `anatomia` | Anatomia の CLI を呼ぶ所 | できた |
 | `app` | 入口、引数、コマンドの表、Node 版への引き渡し | できた |
-| `ledger` | 台帳・実行・記録・報告・退役・flag・evidence | `tests list・lint・show` だけ |
-| `planning` | `plan`、`review-plan` | これから |
+| `ledger` | 台帳・実行・記録・報告・退役・flag・evidence | できた |
+| `planning` | `plan`、`review-plan` | できた |
 | `authoring` | `tests plan・author・register・latency` | これから |
 | `contracts` | `contracts`、C++ への差し込み | これから |
 | `mcp` | stdio の MCP | これから |
