@@ -40,9 +40,9 @@ struct Stand {
         operations.authoring.claude.prefix_args = {repo.root + "/claude.mjs"};
         operations.authoring.run = [this](const RunInput& run) -> Expected<RunRecord> {
             ++runs;
-            LAPILLI_CHECK(!run.promote && run.bundle.starts_with("ids:"));
+            LAPILLI_CHECK(!run.promote && run.bundle.kind == "ids");
             return Json{{"runId", "r-1"},
-                        {"results", {{{"testId", run.bundle.substr(4)}, {"status", status}}}}};
+                        {"results", {{{"testId", *run.bundle.selector}, {"status", status}}}}};
         };
         return operations.author(input);
     }

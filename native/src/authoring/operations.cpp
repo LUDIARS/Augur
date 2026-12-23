@@ -62,7 +62,8 @@ Operations Operations::system(const AugurConfig& config) {
              {}}};
 }
 
-Expected<Json> Operations::plan(const std::string& repo_path, const Json& source) const {
+Expected<Json> Operations::plan(const std::string& repo_path,
+                                const std::optional<Json>& source) const {
     AUGUR_TRY(const RunStore runs, RunStore::open(config));
     return create_test_plan(repo_path, source, plans, runs, planning);
 }

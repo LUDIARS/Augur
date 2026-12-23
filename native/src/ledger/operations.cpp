@@ -188,8 +188,6 @@ Expected<Json> catalog(const AugurConfig& config, const std::string& repo_path) 
 }
 
 Expected<RunRecord> run(const AugurConfig& config, const RunInput& input) {
-    if (const auto bundle = parse_bundle(input.bundle); !bundle)
-        return Unexpected(usage(bundle.error().message));
     AUGUR_TRY(RunStore store, RunStore::open(config));
     return execute_run(input, config, store);
 }

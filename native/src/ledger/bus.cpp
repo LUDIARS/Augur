@@ -132,7 +132,10 @@ Expected<BusOutput> run_on_bus(const BusConfig& bus, const BusInput& input) {
     output.out = lapilli::text::sanitize_utf8(result.out);
     output.err = lapilli::text::sanitize_utf8(result.err);
     if (result.spawn_error) {
-        const std::string& name = result.spawn_error->errno_name;
+        std::string name = result.spawn_error->errno_name;
+#ifdef _WIN32
+        if (name == "ENOEXEC") name = "EFTYPE"; // libuv での ERROR_BAD_EXE_FORMAT の名前
+#endif
         const bool program = name == "ENOENT" || name == "EACCES";
         if (program) output.exit_code = -1;
         output.err = name.empty() ? result.spawn_error->message

@@ -26,7 +26,7 @@ Expected<TestRecords> list_tests(const std::string& repo_path, const TestQuery& 
 // 業務ドメインごとのテストの一覧 (ServiceCatalog)
 Expected<zod::Json> catalog(const AugurConfig& config, const std::string& repo_path);
 
-// input.bundle の書き方が誤りなら exit_code 1、対象が 0 件なら 3
+// 対象が 0 件なら exit_code 3
 Expected<RunRecord> run(const AugurConfig& config, const RunInput& input);
 Expected<RunRecord> find_run(const AugurConfig& config, const std::string& run_id);
 Expected<std::vector<RunRecord>> list_runs(const AugurConfig& config, const RunQuery& query);

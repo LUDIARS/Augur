@@ -95,7 +95,8 @@ async function observe(item) {
       previous = result.stdout;
       const label = steps.length === 1 ? "" : `[${index}] `;
       observed[`${label}exit`] = String(result.code);
-      observed[`${label}stdout`] = normalize(result.stdout);
+      const stdout = normalize(result.stdout);
+      observed[`${label}stdout`] = item.unordered ? stdout.split("\n").sort().join("\n") : stdout;
       observed[`${label}stderr`] = normalize(result.stderr);
     }
     for (const path of item.files ?? []) {

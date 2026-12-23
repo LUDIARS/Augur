@@ -308,10 +308,11 @@ PlanDependencies PlanDependencies::system(const std::string& home) {
     };
 }
 
-Expected<Json> create_test_plan(const std::string& repo_path, const Json& raw_source,
+Expected<Json> create_test_plan(const std::string& repo_path, const std::optional<Json>& raw_source,
                                 const PlanStore& plans, const RunStore& runs,
                                 const PlanDependencies& dependencies) {
-    const Json raw{{"repoPath", repo_path}, {"source", raw_source}};
+    Json raw{{"repoPath", repo_path}};
+    if (raw_source) raw["source"] = *raw_source;
     const auto parsed = parse_with(input_schema(), raw);
     if (!parsed) return Unexpected(input_error(issue_list(parsed.error())));
     const Json source = parsed->at("source");

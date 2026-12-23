@@ -138,7 +138,7 @@ RunInput run_input(const std::string& repo_path, const Ids& ids,
                    const std::optional<std::string>& bus) {
     RunInput input;
     input.repo_path = repo_path;
-    input.bundle = "ids:" + lapilli::text::js_join({ids.begin(), ids.end()}, ",");
+    input.bundle = {"ids", lapilli::text::js_join({ids.begin(), ids.end()}, ",")};
     input.bus = bus;
     input.promote = false;
     return input;

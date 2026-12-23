@@ -25,11 +25,21 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// 誤りの文に出る場所。Windows の Node は、渡された場所を絶対にしてから使う
+std::string shown(std::string_view path) {
+#ifdef _WIN32
+    if (!path.empty()) return resolve_path(path);
+#endif
+    return std::string(path);
+}
+
 // Node (libuv) の名前と文。ここに無いものは OS の文で出す。read と write の文には、場所が付かない
 std::string node_message(const std::error_code& error, std::string_view operation,
                          std::optional<std::string_view> path) {
     std::string reason;
-    if (error == std::errc::no_such_file_or_directory)
+    // 空の名前は、Windows の CRT では EINVAL になる
+    if (error == std::errc::no_such_file_or_directory ||
+        (error == std::errc::invalid_argument && path && path->empty()))
         reason = "ENOENT: no such file or directory";
     else if (error == std::errc::permission_denied)
         reason = "EACCES: permission denied";
@@ -43,7 +53,7 @@ std::string node_message(const std::error_code& error, std::string_view operatio
         reason = "ENOSPC: no space left on device";
     else
         reason = error.message();
-    return reason + ", " + std::string(operation) + (path ? " '" + std::string(*path) + "'" : "");
+    return reason + ", " + std::string(operation) + (path ? " '" + shown(*path) + "'" : "");
 }
 
 Unexpected io_failure(std::error_code error, std::string_view operation,
@@ -134,7 +144,7 @@ Expected<Done> replace_text(std::string_view path, std::string_view text) {
         std::error_code ignored;
         fs::remove(to_path(temporary), ignored);
         return Unexpected(
-            failed(node_message(error, "rename", temporary) + " -> '" + std::string(path) + "'"));
+            failed(node_message(error, "rename", temporary) + " -> '" + shown(path) + "'"));
     }
     return Done{};
 }
@@ -165,19 +175,34 @@ Expected<ExclusiveLock> ExclusiveLock::acquire(std::string path, std::chrono::mi
             std::fclose(handle);
             return ExclusiveLock(std::move(path));
         }
-        if (errno != EEXIST) return io_failure(last_error(), "open", path);
+        const std::error_code refused = last_error();
+#ifdef _WIN32
+        // 前の持ち主が消している途中のファイルは、消え終わるまで EACCES になる。少し待てば取れる
+        const bool leaving = refused == std::errc::permission_denied;
+#else
+        const bool leaving = false;
+#endif
+        if (refused != std::errc::file_exists && !leaving) return io_failure(refused, "open", path);
         std::error_code error;
         const auto written = fs::last_write_time(file, error);
         if (!error && fs::file_time_type::clock::now() - written > stale) fs::remove(file, error);
-        if (std::chrono::steady_clock::now() >= deadline) return Unexpected(std::move(busy));
+        if (std::chrono::steady_clock::now() >= deadline) {
+            if (leaving) return io_failure(refused, "open", path);
+            return Unexpected(std::move(busy));
+        }
         std::this_thread::sleep_for(retry);
     }
 }
 
 ExclusiveLock::~ExclusiveLock() {
     if (path_.empty()) return;
-    std::error_code ignored;
-    fs::remove(to_path(path_), ignored);
+    // Windows では、ほかのプログラムが開いている間は消せない。残すと、次の人が 30 秒待つことになる
+    for (int i = 0; i < 100; ++i) {
+        std::error_code error;
+        fs::remove(to_path(path_), error);
+        if (!error) return;
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
 }
 
 } // namespace augur

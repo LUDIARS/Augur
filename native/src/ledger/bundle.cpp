@@ -22,9 +22,9 @@ Expected<BundleRequest> parse_bundle(const std::string& value) {
     BundleRequest request{value.substr(0, colon), std::nullopt};
     if (colon != std::string::npos) request.selector = value.substr(colon + 1);
     if (request.kind != "pr" && request.kind != "domain" && request.kind != "ids")
-        return Unexpected(failed("invalid bundle: " + value));
+        return Unexpected(usage("invalid bundle: " + value));
     if (request.kind != "pr" && request.selector.value_or("").empty())
-        return Unexpected(failed(request.kind + " bundle requires a selector"));
+        return Unexpected(usage(request.kind + " bundle requires a selector"));
     return request;
 }
 

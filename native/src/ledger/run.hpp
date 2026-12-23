@@ -1,6 +1,7 @@
 #pragma once
 // テストを束ねて実行し、記録を作る (src/tests/run.ts)。tests run と、author の前後の実行が使う。
 #include "config/augur_config.hpp"
+#include "ledger/bundle.hpp"
 #include "ledger/run_store.hpp"
 #include "support/error.hpp"
 
@@ -11,7 +12,7 @@ namespace augur {
 
 struct RunInput {
     std::string repo_path;
-    std::string bundle; //"all"、"domain:<名前>"、"ids:<a,b>"、"pr" か "pr:<base>"
+    BundleRequest bundle; // 文字で書いたものは parse_bundle で読む
     std::optional<std::string> head, bus;
     bool cached = false;
     bool promote = true;

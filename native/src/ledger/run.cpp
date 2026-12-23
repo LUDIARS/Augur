@@ -32,7 +32,7 @@ double elapsed(Millis from, Millis to) {
 Expected<Bundle> choose(const RunInput& input, const std::string& repo_path,
                         const AugurConfig& config, const TestsConfig& tests,
                         const TestRecords& registry) {
-    AUGUR_TRY(const BundleRequest request, parse_bundle(input.bundle));
+    const BundleRequest& request = input.bundle;
     std::vector<std::string> anchors;
     if (request.kind == "pr") {
         AUGUR_TRY(const PrImpact impact, analyze_pr(Anatomia::locate(config.home), repo_path,

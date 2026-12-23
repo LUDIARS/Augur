@@ -22,6 +22,7 @@ struct Bundle {
     [[nodiscard]] std::vector<std::string> test_ids() const;
 };
 
+// "all"、"domain:<名前>"、"ids:<a,b>"、"pr"、"pr:<base>"。違えば exit_code 1
 Expected<BundleRequest> parse_bundle(const std::string& value);
 // anchors は pr のときに、変わった所とその呼び出し元
 Bundle select_bundle(const TestRecords& records, const BundleRequest& request,

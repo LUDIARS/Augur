@@ -62,6 +62,18 @@ std::string type_message(const std::string& expected, const std::string& receive
     return received == "undefined" ? "Required" : "Expected " + expected + ", received " + received;
 }
 
+Json issue_objects(const std::vector<Issue>& issues) {
+    Json list = Json::array();
+    for (const Issue& issue : issues) {
+        Json item = issue.fields;
+        if (issue.message_first) item["message"] = issue.message;
+        item["path"] = issue.path;
+        if (!issue.message_first) item["message"] = issue.message;
+        list.push_back(std::move(item));
+    }
+    return list;
+}
+
 void invalid_type(Context& ctx, const std::string& expected, const Json* value) {
     const std::string received = parsed_type(value);
     ctx.add_located(type_message(expected, received),
@@ -239,6 +251,35 @@ private:
     std::vector<std::pair<std::string, SchemaPtr>> options_;
 };
 
+class UnionSchema : public Schema {
+public:
+    explicit UnionSchema(std::vector<SchemaPtr> options) : options_(std::move(options)) {}
+    std::optional<Json> parse(const Json* value, Context& ctx) const override {
+        std::vector<Context> failures;
+        std::optional<std::pair<Context, std::optional<Json>>> dirty;
+        for (const SchemaPtr& option : options_) {
+            Context child(ctx.path());
+            auto out = option->parse(value, child);
+            if (child.issues().empty()) return out;
+            if (!child.aborted() && !dirty) dirty.emplace(child, out);
+            failures.push_back(std::move(child));
+        }
+        if (dirty) {
+            ctx.append(dirty->first);
+            return dirty->second;
+        }
+        Json errors = Json::array();
+        for (const Context& failure : failures)
+            errors.push_back({{"issues", issue_objects(failure.issues())}, {"name", "ZodError"}});
+        ctx.add_located("Invalid input", {{"code", "invalid_union"}, {"unionErrors", errors}});
+        ctx.abort();
+        return std::nullopt;
+    }
+
+private:
+    std::vector<SchemaPtr> options_;
+};
+
 class SuperRefineSchema : public Schema {
 public:
     SuperRefineSchema(SchemaPtr inner, std::function<void(const Json&, Context&)> fn)
@@ -300,15 +341,7 @@ private:
 } // namespace
 
 std::string error_message(const std::vector<Issue>& issues) {
-    Json list = Json::array();
-    for (const Issue& issue : issues) {
-        Json item = issue.fields;
-        if (issue.message_first) item["message"] = issue.message;
-        item["path"] = issue.path;
-        if (!issue.message_first) item["message"] = issue.message;
-        list.push_back(std::move(item));
-    }
-    return stringify(list, 2);
+    return stringify(issue_objects(issues), 2);
 }
 
 std::string parsed_type(const Json* value) {
@@ -541,6 +574,9 @@ SchemaPtr literal(Json value) { return std::make_shared<LiteralSchema>(std::move
 SchemaPtr discriminated_union(std::string key,
                               std::vector<std::pair<std::string, SchemaPtr>> options) {
     return std::make_shared<DiscriminatedUnionSchema>(std::move(key), std::move(options));
+}
+SchemaPtr union_(std::vector<SchemaPtr> options) {
+    return std::make_shared<UnionSchema>(std::move(options));
 }
 SchemaPtr optional(SchemaPtr inner) { return std::make_shared<OptionalSchema>(std::move(inner)); }
 SchemaPtr nullable(SchemaPtr inner) { return std::make_shared<NullableSchema>(std::move(inner)); }

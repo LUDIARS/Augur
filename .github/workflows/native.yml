@@ -72,7 +72,6 @@ jobs:
       # The recorded output comes from Linux, so on Windows both editions run here.
       - name: Compare with the Node edition
         if: ${{ !cancelled() }}
-        continue-on-error: true
         run: |
-          node parity/run.mjs --record --ported
+          node parity/run.mjs --record --ported || exit /b 1
           node parity/run.mjs --native build/verify/src/app/augur.exe --ported

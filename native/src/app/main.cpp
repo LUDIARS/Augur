@@ -37,6 +37,15 @@ std::string read_all(std::FILE* stream) {
     return lapilli::text::sanitize_utf8(bytes);
 }
 
+std::optional<std::string> next_line(std::FILE* stream) {
+    std::string bytes;
+    for (int c = std::getc(stream); c != EOF; c = std::getc(stream)) {
+        if (c == '\n') return lapilli::text::sanitize_utf8(bytes);
+        bytes += static_cast<char>(c);
+    }
+    return std::nullopt;
+}
+
 std::vector<std::string> arguments([[maybe_unused]] int argc, [[maybe_unused]] char** argv) {
 #ifdef _WIN32
     // main の argv は既定のコードページで壊れるので、UTF-16 の元を読む
@@ -90,6 +99,7 @@ int main(int argc, char** argv) {
             if (!input) input = read_all(stdin);
             return *input;
         };
+        io.read_line = [] { return next_line(stdin); };
         return augur::run_cli({words.begin() + 1, words.end()}, io);
     } catch (const std::exception& error) {
         // ここまで来た例外は Augur の失敗。1 (頼み方の誤り) にしない
