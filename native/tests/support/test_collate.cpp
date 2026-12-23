@@ -30,3 +30,14 @@ LAPILLI_TEST("大文字小文字は、文字の違いと長さの後で効く") 
     LAPILLI_CHECK_EQ(augur::locale_compare("", "a"), -1);
     LAPILLI_CHECK_EQ(augur::locale_compare("same", "same"), 0);
 }
+
+LAPILLI_TEST("ASCII 以外が混ざっても、順は 1 通りに決まる") {
+    std::vector<std::string> names{"a_", "a-", "a-一", "B1", "z", "一", "a\t"};
+    std::sort(names.begin(), names.end());
+    const std::vector<std::string> expected{"a\t", "a_", "a-", "a-一", "B1", "z", "一"};
+    do {
+        std::vector<std::string> sorted = names;
+        std::sort(sorted.begin(), sorted.end(), augur::LocaleLess{});
+        LAPILLI_CHECK(sorted == expected);
+    } while (std::next_permutation(names.begin(), names.end()));
+}
