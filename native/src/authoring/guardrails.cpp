@@ -87,11 +87,6 @@ Candidate guardrail_candidate(const BudgetGroup& group, const Placement& placeme
     return out;
 }
 
-// Anatomia の入口の schema が落ちたとき、Node 版は ZodError#message をそのまま書く
-std::string message_of(const Error& error) {
-    return error.issues.empty() ? error.message : zod_error_message(error.issues, Json::object());
-}
-
 } // namespace
 
 std::string budget_key(const Json& budget) {
@@ -133,7 +128,7 @@ LatencyPlan plan_latency_guardrails(const LatencyInput& input, const LatencyDepe
         routes = http_routes_from(*graph, repo_source_reader(input.repo_path));
     else
         diagnostics.push_back("Anatomia entrypoints unavailable; HTTP routes not detected: " +
-                              message_of(graph.error()));
+                              issue_list(graph.error()));
     if (!routes.empty())
         reasons.push_back("Anatomia http-route entries: " + std::to_string(routes.size()));
     if (const auto services = sources.services(input.repo_path)) {

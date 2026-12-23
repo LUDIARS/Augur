@@ -5,6 +5,7 @@
 #include "contracts/report.hpp"
 #include "contracts/summary.hpp"
 #include "project_folder.hpp"
+#include "support/files.hpp"
 
 #include "lapilli/json.hpp"
 #include "lapilli/test/check.hpp"
@@ -168,9 +169,9 @@ LAPILLI_TEST("1 行の上限は UTF-16 で数え、超えたら報告ごと断�
     for (const std::string& line : {limit + "x", limit + "x\n", wide + "x", wide + wide}) {
         folder.write("long.jsonl", "valid\n" + line);
         const auto read = contracts::for_each_log_line(folder.path, [](std::string_view) {});
-        LAPILLI_CHECK_EQ(
-            read.error().message,
-            "contract log line exceeds 8388608 UTF-16 code units: " + folder.path + "/long.jsonl");
+        LAPILLI_CHECK_EQ(read.error().message,
+                         "contract log line exceeds 8388608 UTF-16 code units: " +
+                             augur::resolve_path(folder.path, "long.jsonl"));
     }
 }
 

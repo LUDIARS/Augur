@@ -24,8 +24,6 @@ add_library(tree_sitter_cpp STATIC
   "${CMAKE_CURRENT_LIST_DIR}/../src/contracts/scanner_reset.c")
 set_source_files_properties("${ts_cpp_SOURCE_DIR}/src/scanner.c" PROPERTIES
   COMPILE_DEFINITIONS "tree_sitter_cpp_external_scanner_deserialize=augur_cpp_scanner_deserialize")
-# create() と create(void) を同じ型とみなす C23 にする (UBSan の関数の型の検査のため)
-set_target_properties(tree_sitter_cpp PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED YES)
 target_include_directories(tree_sitter_cpp PRIVATE "${ts_cpp_SOURCE_DIR}/src")
 
 foreach(component IN ITEMS tree_sitter_runtime tree_sitter_cpp)
@@ -34,3 +32,8 @@ foreach(component IN ITEMS tree_sitter_runtime tree_sitter_cpp)
     ludiars_cxx_enable_sanitizers(${component})
   endif()
 endforeach()
+if(LUDIARS_CXX_SANITIZE STREQUAL "asan-ubsan")
+  # UBSan の関数の型の検査のため、create() と create(void) を同じ型とみなす C23 にする。
+  # Windows の clang-cl は C23 の指定を受けないので、ほかの構成では既定のままにする
+  set_target_properties(tree_sitter_cpp PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED YES)
+endif()

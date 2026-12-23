@@ -3,7 +3,6 @@ augur_add_unit(contracts
   SOURCES aggregate.cpp commands.cpp cpp_symbols.cpp events.cpp inject_command.cpp
           inject_manifest.cpp inject_project.cpp inject_source.cpp lint.cpp log_lines.cpp
           manifest.cpp operations.cpp paths.cpp project.cpp report.cpp runtime.cpp summary.cpp
-          zod_message.cpp
   LINK augur_anatomia)
 target_link_libraries(augur_contracts PRIVATE tree_sitter_cpp tree_sitter_runtime)
 foreach(name IN ITEMS aggregate inject manifest runtime)

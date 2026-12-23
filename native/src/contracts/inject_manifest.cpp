@@ -1,6 +1,5 @@
 #include "contracts/inject_manifest.hpp"
 
-#include "contracts/zod_message.hpp"
 #include "support/files.hpp"
 
 #include "lapilli/text.hpp"
@@ -162,7 +161,7 @@ Expected<bool> matches_any(std::string_view path, const std::vector<std::string>
 Expected<InjectManifest> load_inject_manifest(const std::string& project_dir) {
     AUGUR_TRY(const Json raw,
               read_json(from_path(to_path(project_dir) / to_path(inject_manifest_name))));
-    AUGUR_TRY(const Json value, with_zod_message(parse_with(manifest_schema(), raw), raw));
+    AUGUR_TRY(const Json value, with_issue_list(parse_with(manifest_schema(), raw)));
     return InjectManifest{value.at("service").get<std::string>(),
                           value.at("include").get<std::vector<std::string>>(),
                           value.at("exclude").get<std::vector<std::string>>(),
@@ -172,7 +171,7 @@ Expected<InjectManifest> load_inject_manifest(const std::string& project_dir) {
 Expected<std::vector<std::string>> load_fleet(const std::string& path) {
     const std::string full = resolve_path(path);
     AUGUR_TRY(const Json raw, read_json(full));
-    AUGUR_TRY(const Json value, with_zod_message(parse_with(fleet_schema(), raw), raw));
+    AUGUR_TRY(const Json value, with_issue_list(parse_with(fleet_schema(), raw)));
     const std::string folder = from_path(to_path(full).parent_path());
     std::vector<std::string> out;
     for (const Json& project : value.at("projects"))

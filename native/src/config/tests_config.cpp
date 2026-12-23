@@ -133,8 +133,8 @@ Expected<TestsConfig> load_tests_config(std::string_view repo_path) {
     out.default_bus = value.at("defaultBus").get<std::string>();
     out.buses = read_buses(value.at("buses"));
     for (const auto& [name, item] : value.at("runners").items())
-        out.runners[name] = {maybe<std::vector<std::string>>(item, "command"),
-                             maybe<std::string>(item, "selectorFlag")};
+        out.runners.set(name, {maybe<std::vector<std::string>>(item, "command"),
+                               maybe<std::string>(item, "selectorFlag")});
     const Json& quota = value.at("quota");
     out.quota.fallback = quota.at("default").at("max").get<double>();
     for (const auto& [name, item] : quota.at("byPriority").items())

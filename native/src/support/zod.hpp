@@ -20,14 +20,28 @@ using lapilli::Json;
 struct Issue {
     std::vector<Json> path; // キーは文字列、配列の位置は数
     std::string message;
+    // code・expected など、path と message 以外の欄。並びは zod と同じ
+    Json fields = {{"code", "custom"}};
+    // ZodError#message での message の位置。値の検査 (min など) と refine は path
+    // の前、型の問題は後ろ
+    bool message_first = true;
 };
+// ZodError#message (問題の一覧を 2 字下げの JSON にしたもの)
+std::string error_message(const std::vector<Issue>& issues);
 
 class Context {
 public:
     Context() = default;
     // 同じ位置から始める検査 (superRefine)
     explicit Context(std::vector<Json> path) : path_(std::move(path)) {}
-    void add(std::string message) { issues_.push_back({path_, std::move(message)}); }
+    // 値の検査で落ちた。fields を省けば refine・superRefine の問題 (custom)
+    void add(std::string message, Json fields = {{"code", "custom"}}) {
+        issues_.push_back({path_, std::move(message), std::move(fields), true});
+    }
+    // 型の問題と、path を渡した addIssue
+    void add_located(std::string message, Json fields = {{"code", "custom"}}) {
+        issues_.push_back({path_, std::move(message), std::move(fields), false});
+    }
     // zod の INVALID (aborted)。dirty (検査だけ落ちた) と分ける。入れ物は中身が aborted なら
     // aborted
     void abort() { aborted_ = true; }
@@ -67,16 +81,18 @@ public:
     std::shared_ptr<StringSchema> starts_with(std::string prefix) const;
     // z.string().datetime(): Z で終わる ISO 8601 だけ (offset・local は許さない)
     std::shared_ptr<StringSchema> datetime() const;
+    std::shared_ptr<StringSchema> url() const;
     std::shared_ptr<StringSchema> regex(std::function<bool(const std::string&)> test,
                                         std::string message = "Invalid") const;
     std::optional<Json> parse(const Json* value, Context& ctx) const override;
 
 private:
     struct Check {
-        enum Kind { trim, min, max, regex } kind;
+        enum Kind { trim, min, max, test } kind;
         double value = 0;
-        std::function<bool(const std::string&)> test;
+        std::function<bool(const std::string&)> test_value;
         std::string message;
+        Json fields; // 落ちたときの Issue::fields
     };
     std::vector<Check> checks_;
     std::shared_ptr<StringSchema> with(Check check) const;
@@ -137,13 +153,13 @@ SchemaPtr literal(Json value);
 SchemaPtr discriminated_union(std::string key,
                               std::vector<std::pair<std::string, SchemaPtr>> options);
 //.superRefine(fn): 中身が aborted でなければ (dirty でも) fn を呼ぶ。fn は ctx に問題を足す (ctx
-//の位置は中身と同じ)
+// の位置は中身と同じ)
 SchemaPtr super_refine(SchemaPtr inner, std::function<void(const Json& value, Context& ctx)> fn);
 //.refine(test, { message }): superRefine と同じ時に test を呼び、偽なら message (custom
-//の問題。aborted にはしない)
+// の問題。aborted にはしない)
 SchemaPtr refine(SchemaPtr inner, std::function<bool(const Json& value)> test, std::string message);
 //.default(v): 値が無い (undefined) ときは v を中身で検査する。optional(...) で包むと (partial)
-//無いときは無いまま
+// 無いときは無いまま
 SchemaPtr default_(SchemaPtr inner, Json value);
 SchemaPtr optional(SchemaPtr inner);
 SchemaPtr nullable(SchemaPtr inner);

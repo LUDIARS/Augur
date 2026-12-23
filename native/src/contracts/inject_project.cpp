@@ -4,7 +4,6 @@
 #include "contracts/cpp_symbols.hpp"
 #include "contracts/paths.hpp"
 #include "contracts/project.hpp"
-#include "contracts/zod_message.hpp"
 #include "support/files.hpp"
 
 #include "lapilli/text.hpp"
@@ -51,17 +50,16 @@ Expected<std::optional<ContractsManifest>> load_manifest(const std::string& proj
               existing_project_path(project_dir, std::string(manifest_name)));
     if (!path) return std::optional<ContractsManifest>{};
     AUGUR_TRY(const Json raw, read_json(*path));
-    AUGUR_TRY(ContractsManifest manifest, with_zod_message(parse_contracts_manifest(raw), raw));
+    AUGUR_TRY(ContractsManifest manifest, with_issue_list(parse_contracts_manifest(raw)));
     return std::optional(std::move(manifest));
 }
 
 Expected<Json> load_review(const std::string& home, const std::string& project_dir,
                            const ContractSelection& selection) {
     if (!selection.analysis_file)
-        return with_zod_message(Anatomia::locate(home).pr_review(project_dir, selection.diff_base),
-                                Json());
+        return with_issue_list(Anatomia::locate(home).pr_review(project_dir, selection.diff_base));
     AUGUR_TRY(const Json raw, read_json(*selection.analysis_file));
-    return with_zod_message(parse_with(*pr_review_schema(), raw), raw);
+    return with_issue_list(parse_with(*pr_review_schema(), raw));
 }
 
 // include に当たるファイル。リンクはたどらない

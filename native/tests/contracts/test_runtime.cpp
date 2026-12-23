@@ -28,6 +28,12 @@ std::string inspect(const std::optional<std::string>& existing, const std::strin
     return contracts::inspect_contract_runtime(existing, body).state;
 }
 
+// Windows では、標準出力も、取り出した雛形も、改行が CRLF になる
+std::string without_cr(std::string text) {
+    std::erase(text, '\r');
+    return text;
+}
+
 std::string run(const std::string& program, const std::vector<std::string>& arguments,
                 const std::string& logs, const std::string& retention = "") {
     lapilli::process::Spec spec;
@@ -36,7 +42,7 @@ std::string run(const std::string& program, const std::vector<std::string>& argu
     spec.env = {{"VESTIGIUM_LOGS_DIR", logs}, {"AUGUR_CONTRACT_LOG_RETENTION_DAYS", retention}};
     const auto result = lapilli::process::run(spec);
     LAPILLI_CHECK(result.ok());
-    return result.out;
+    return without_cr(result.out);
 }
 
 augur::Millis at(const std::string& iso) {
@@ -137,8 +143,8 @@ LAPILLI_TEST("写しはリポの外へ書かない。断るときはフォルダ
 }
 
 LAPILLI_TEST("C++ の雛形は、手で free せず、u8path を char8_t の無い時だけ使う") {
-    const std::string text =
-        augur::read_text(root + "/templates/contract-runtime/contract-runtime.hpp").value();
+    const std::string text = without_cr(
+        augur::read_text(root + "/templates/contract-runtime/contract-runtime.hpp").value());
     std::string code; // 注釈だけの行を除いたもの
     for (const std::string& line : lapilli::text::js_split(text, "\n"))
         if (const std::string head = lapilli::text::js_trim(line).substr(0, 2);

@@ -1,15 +1,11 @@
 #include "authoring/patterns.hpp"
 
-#include "support/files.hpp"
 #include "support/js_parse.hpp"
 #include "support/js_text.hpp"
 
-#include "lapilli/js_math.hpp"
 #include "lapilli/text.hpp"
 
 #include <algorithm>
-#include <array>
-#include <optional>
 #include <set>
 
 namespace augur::authoring {
@@ -94,14 +90,6 @@ std::vector<std::string> sorted(std::vector<std::string> values) {
     return values;
 }
 
-Expected<Json> read_exact_json(const std::string& path) {
-    AUGUR_TRY(const std::string text, read_text(path));
-    std::string why;
-    auto value = js_parse(text, &why, LoneSurrogates::keep);
-    if (!value) return Unexpected(failed(why));
-    return std::move(*value);
-}
-
 Json reorder_keys(const Json& value) {
     return *js_parse(stringify(value), nullptr, LoneSurrogates::keep);
 }
@@ -116,160 +104,6 @@ std::string text_of(const Json& object, const char* key) {
 }
 std::vector<std::string> texts_of(const Json& object, const char* key) {
     return object.at(key).get<std::vector<std::string>>();
-}
-
-namespace {
-
-// 値が無いときの文 ("Required") には、欲しかった型が残らない。この部が検査する形
-// (Anatomia の答え・Elegantia の答え・計画の入力) では、欄の名前から決まる
-std::string expected_type(const std::vector<Json>& path) {
-    const std::string key =
-        !path.empty() && path.back().is_string() ? path.back().get<std::string>() : "";
-    static const std::set<std::string, std::less<>> arrays{"files",
-                                                           "added",
-                                                           "changed",
-                                                           "removed",
-                                                           "all",
-                                                           "targetDomains",
-                                                           "changedAnchors",
-                                                           "unclassifiedAnchors",
-                                                           "locations",
-                                                           "changedFunctions",
-                                                           "changedViolations",
-                                                           "items",
-                                                           "entries",
-                                                           "classes"};
-    static const std::set<std::string, std::less<>> objects{
-        "diff", "anchors", "domain", "quality", "architecture", "dualLayer", "symbol", "source"};
-    static const std::set<std::string, std::less<>> numbers{"line", "cyclomatic", "fanIn", "fanOut",
-                                                            "threshold"};
-    if (arrays.contains(key)) return "array";
-    if (objects.contains(key)) return "object";
-    if (numbers.contains(key)) return "number";
-    if (key == "available") return "boolean";
-    if (key == "status") return "'added' | 'deleted' | 'modified'";
-    return "string";
-}
-
-const Json* find_value(const Json& input, const std::vector<Json>& path) {
-    const Json* at = &input;
-    for (const Json& part : path) {
-        if (part.is_string()) {
-            const auto it = at->find(part.get<std::string>());
-            if (!at->is_object() || it == at->end()) return nullptr;
-            at = &*it;
-        } else {
-            const auto index = part.get<std::size_t>();
-            if (!at->is_array() || index >= at->size()) return nullptr;
-            at = &(*at)[index];
-        }
-    }
-    return at;
-}
-
-// "<head>N<tail>" の N
-std::optional<double> number_between(std::string_view text, std::string_view head,
-                                     std::string_view tail) {
-    if (!text.starts_with(head) || !text.ends_with(tail) ||
-        text.size() <= head.size() + tail.size())
-        return std::nullopt;
-    text.remove_prefix(head.size());
-    text.remove_suffix(tail.size());
-    return lapilli::js_math::js_to_number(text);
-}
-
-std::vector<std::string> quoted_values(std::string_view text) {
-    std::vector<std::string> out;
-    for (const std::string& part : lapilli::text::js_split(text, " | "))
-        out.push_back(part.size() < 2 ? part : part.substr(1, part.size() - 2));
-    return out;
-}
-
-Json issue_json(const zod::Issue& issue, const Json& input) {
-    const std::string& message = issue.message;
-    const Json path(issue.path);
-    const std::string_view text = message;
-    if (message == "Required") {
-        const std::string expected = expected_type(issue.path);
-        if (expected.starts_with('\''))
-            return {{"expected", expected},
-                    {"received", "undefined"},
-                    {"code", "invalid_type"},
-                    {"path", path},
-                    {"message", message}};
-        return {{"code", "invalid_type"},
-                {"expected", expected},
-                {"received", "undefined"},
-                {"path", path},
-                {"message", message}};
-    }
-    if (message == "Expected integer, received float")
-        return {{"code", "invalid_type"},
-                {"expected", "integer"},
-                {"received", "float"},
-                {"message", message},
-                {"path", path}};
-    constexpr std::string_view literal = "Invalid literal value, expected ",
-                               enumeration = "Invalid enum value. Expected ",
-                               discriminator = "Invalid discriminator value. Expected ",
-                               received = ", received ";
-    if (text.starts_with("Expected ") && text.find(received) != std::string_view::npos) {
-        const std::size_t at = text.rfind(received);
-        const std::string expected(text.substr(9, at - 9)),
-            actual(text.substr(at + received.size()));
-        if (expected.starts_with('\''))
-            return {{"expected", expected},
-                    {"received", actual},
-                    {"code", "invalid_type"},
-                    {"path", path},
-                    {"message", message}};
-        return {{"code", "invalid_type"},
-                {"expected", expected},
-                {"received", actual},
-                {"path", path},
-                {"message", message}};
-    }
-    if (text.starts_with(literal)) {
-        Json out = Json::object();
-        if (const Json* value = find_value(input, issue.path)) out["received"] = *value;
-        out["code"] = "invalid_literal";
-        out["expected"] = Json::parse(text.substr(literal.size()));
-        out["path"] = path;
-        out["message"] = message;
-        return out;
-    }
-    if (text.starts_with(enumeration)) {
-        const std::size_t at = text.rfind(received);
-        const Json* value = find_value(input, issue.path);
-        return {
-            {"received", value == nullptr ? Json() : *value},
-            {"code", "invalid_enum_value"},
-            {"options", quoted_values(text.substr(enumeration.size(), at - enumeration.size()))},
-            {"path", path},
-            {"message", message}};
-    }
-    if (text.starts_with(discriminator))
-        return {{"code", "invalid_union_discriminator"},
-                {"options", quoted_values(text.substr(discriminator.size()))},
-                {"path", path},
-                {"message", message}};
-    const auto too_small = [&](double minimum, const char* type) -> Json {
-        return {{"code", "too_small"}, {"minimum", minimum}, {"type", type}, {"inclusive", true},
-                {"exact", false},      {"message", message}, {"path", path}};
-    };
-    if (const auto n = number_between(message, "String must contain at least ", " character(s)"))
-        return too_small(*n, "string");
-    if (const auto n = number_between(message, "Number must be greater than or equal to ", ""))
-        return too_small(*n, "number");
-    return {{"code", "custom"}, {"message", message}, {"path", path}};
-}
-
-} // namespace
-
-std::string zod_error_message(const std::vector<zod::Issue>& issues, const Json& input) {
-    Json list = Json::array();
-    for (const zod::Issue& issue : issues) list.push_back(issue_json(issue, input));
-    return stringify(list, 2);
 }
 
 } // namespace augur::authoring
