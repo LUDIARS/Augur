@@ -130,7 +130,7 @@ export default [
   call("plan from an unknown source", "plan", { repoPath: ".", source: { type: "zz" } }),
   call("plan without a repository", "plan", { source: { type: "pr" } }),
   call("author", "author", { repoPath: ".", planId: PLAN, author: "session" }, withPlan),
-  call("author without a model", "author", { repoPath: ".", planId: PLAN, author: "claude-cli" }, withPlan),
+  call("author with Claude", "author", { repoPath: ".", planId: PLAN, author: "claude-cli" }, { setup: (box) => { withPlan.setup(box); box.claude({ body: "describe('calculate', () => { it('Assurance: calculate', () => {}); });" }); } }),
   call("author with a wrong commit", "author", { repoPath: ".", planId: PLAN, author: "session", before: "zz" }, withPlan),
   call("author of a wrong plan", "author", { repoPath: ".", planId: "x", author: "session" }),
   call("author without arguments", "author", { planId: PLAN }),
