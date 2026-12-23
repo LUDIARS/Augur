@@ -361,7 +361,7 @@ export default [
     ] } },
     write: { "repo/src/server.ts": 'app.get("/v1/a", a);\nrouter . all( `/b c/é?x=1` , b );\nmyapp.get("/no", c); api.get("/c/:id",\n c, d);\nserver.post(\'/d\', d)\napp.get("/v1/a", dup)' },
   }),
-  tests("latency of a service that is down", ["latency", "--json", "--timeout", "2000"], { setup: (box) => world(box, { answers: routes, write: { "repo/excubitor.catalog.yaml": "# all\nservices :\n  - code: 'example' # the one\n    port: 1\n    health:\n      port: 2\nother:\n  - code: x\n    port: 3\n" } }) }),
+  tests("latency of a service that is down", ["latency", "--json", "--timeout", "10000"], { setup: (box) => world(box, { answers: routes, write: { "repo/excubitor.catalog.yaml": "# all\nservices :\n  - code: 'example' # the one\n    port: 1\n    health:\n      port: 2\nother:\n  - code: x\n    port: 3\n" } }) }),
   tests("latency without routes", ["latency"], { setup: (box) => world(box, { write: { "repo/excubitor.catalog.yaml": catalog(["example", 1]) } }) }),
   tests("latency with several services", ["latency"], { setup: (box) => world(box, { write: { "repo/excubitor.catalog.yaml": catalog(["a", 1], ["b", 2], ["c"]) } }) }),
   tests("latency of a service without a port", ["latency", "--service", "c"], { setup: (box) => world(box, { write: { "repo/excubitor.catalog.yaml": catalog(["a", 1], ["c"]) } }) }),

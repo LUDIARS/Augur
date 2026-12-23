@@ -21,7 +21,7 @@ struct Folder {
 
 LAPILLI_TEST("失敗の文は Node の fs と同じ") {
     const Folder folder;
-    const std::string missing = folder.path + "/無い.json";
+    const std::string missing = augur::resolve_path(folder.path, "無い.json");
     LAPILLI_CHECK_EQ(augur::read_text(missing).error().message,
                      "ENOENT: no such file or directory, open '" + missing + "'");
     LAPILLI_CHECK_EQ(augur::read_text(folder.path).error().message,
