@@ -38,7 +38,7 @@ Actio: 2db40424-fe82-44f8-9449-39c59db7c400. Human instruction (2026-11-06): 「
 - `pre(args...)`; `post(result, args...)`, or `post(args...)` for a void function. Arguments reach `fn` as lvalues so `post` reads the values `pre` saw.
 - Exceptions from `fn` propagate and record nothing (TypeScript records nothing for a synchronous throw either); predicate exceptions are recorded as `contract predicate threw`; every filesystem failure is swallowed.
 - Not mirrored: promises. A returned `std::future` is judged when the call returns, not when it resolves.
-- Environment reads go through `_dupenv_s` on MSVC and `getenv` elsewhere; dates use a civil-calendar algorithm instead of `gmtime`, so every platform names the same JST day.
+- Environment reads go through `getenv_s` on MSVC and `getenv` elsewhere; dates use a civil-calendar algorithm instead of `gmtime`, so every platform names the same JST day.
 - Test hook: `augur::testing::now_override()` (epoch ms; negative = real clock) replaces the fake timers of the TypeScript suite.
 
 `test/contracts/runtime-cpp.test.ts` compiles `test/contracts/cpp-runtime/driver.cpp` (`CXX`, else g++/clang++, else MSVC via vswhere + vcvars64, all with warnings as errors) and runs the rotation suite's scenarios with one process per call. Without a compiler the suite skips and says why.

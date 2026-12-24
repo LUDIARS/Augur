@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -86,7 +87,9 @@ std::string iso_text(std::int64_t milliseconds) {
     std::int64_t cycles = (milliseconds - first) / cycle;
     if (milliseconds < first + cycles * cycle) --cycles;
     const std::string shifted = to_iso(Millis(milliseconds - cycles * cycle));
-    const std::int64_t year = std::stoll(shifted.substr(0, 4)) + cycles * 400;
+    std::int64_t year = 0;
+    std::from_chars(shifted.data(), shifted.data() + 4, year); // to_iso の先頭 4 文字は年
+    year += cycles * 400;
     std::array<char, 16> digits{};
     std::snprintf(digits.data(), digits.size(), "%c%06lld", year < 0 ? '-' : '+',
                   static_cast<long long>(year < 0 ? -year : year));

@@ -35,6 +35,7 @@
 #pragma once
 
 #include <atomic>
+#include <charconv>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -45,10 +46,12 @@
 #include <mutex>
 #include <optional>
 #include <random>
+#include <stdexcept>
 #include <string>
 #include <system_error>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 #if defined(_WIN32)
 #include <process.h>
@@ -101,25 +104,28 @@ constexpr std::int64_t kDayMs = 24LL * 60 * 60 * 1000;
 /**
  * An environment variable, or nullopt when unset. The value is copied at once, so no
  * memory is managed by hand (the _dupenv_s + free pair was flagged by the C++ code
- * checks). MSVC only deprecates getenv (C4996); the read is copied before returning.
+ * checks). MSVC deprecates getenv (C4996), so there the value is read with getenv_s
+ * into our own buffer instead of silencing the warning.
  */
 inline std::optional<std::string> env(const char* name) {
 #if defined(_MSC_VER)
-#pragma warning(push)
-#pragma warning(disable : 4996)
-#endif
+  std::size_t size = 0;  // counts the terminating NUL; 0 when the variable is unset
+  if (::getenv_s(&size, nullptr, 0, name) != 0 || size == 0) return std::nullopt;
+  std::string value(size, '\0');
+  if (::getenv_s(&size, value.data(), value.size(), name) != 0 || size == 0) return std::nullopt;
+  value.resize(size - 1);
+  return value;
+#else
   const char* value = std::getenv(name);
-#if defined(_MSC_VER)
-#pragma warning(pop)
-#endif
   return value == nullptr ? std::nullopt : std::optional<std::string>{value};
+#endif
 }
 
 inline std::int64_t now_ms() {
   const std::int64_t forced = testing::now_override().load();
   if (forced >= 0) return forced;
-  using namespace std::chrono;
-  return duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count();
+  const auto since_epoch = std::chrono::system_clock::now().time_since_epoch();
+  return std::chrono::duration_cast<std::chrono::milliseconds>(since_epoch).count();
 }
 
 // Civil date from days since 1970-01-01 (H. Hinnant's algorithm): no gmtime,
@@ -168,11 +174,22 @@ inline std::string iso_time(std::int64_t epoch_ms) {
 /** The JST calendar day an instant falls on. */
 inline std::string day_key(std::int64_t epoch_ms) { return date_label(floor_div(epoch_ms + kDayOffsetMs, kDayMs)); }
 
+/** The number in label[at, at + count); every character must be part of it. */
+template <class Integer>
+Integer label_number(const std::string& label, std::size_t at, std::size_t count) {
+  if (label.size() < at + count) throw std::invalid_argument("not a date label: " + label);
+  const char* const first = label.data() + at;
+  Integer value{};
+  const std::from_chars_result read = std::from_chars(first, first + count, value);
+  if (read.ec != std::errc{} || read.ptr != first + count) throw std::invalid_argument("not a date label: " + label);
+  return value;
+}
+
 inline std::int64_t days_of_label(const std::string& label) {
   // Inverse of civil_from_days for a YYYY-MM-DD label.
-  const std::int64_t year = std::stoll(label.substr(0, 4));
-  const unsigned month = static_cast<unsigned>(std::stoul(label.substr(5, 2)));
-  const unsigned day = static_cast<unsigned>(std::stoul(label.substr(8, 2)));
+  const std::int64_t year = label_number<std::int64_t>(label, 0, 4);
+  const unsigned month = label_number<unsigned>(label, 5, 2);
+  const unsigned day = label_number<unsigned>(label, 8, 2);
   const std::int64_t y = year - (month <= 2 ? 1 : 0);
   const std::int64_t era = (y >= 0 ? y : y - 399) / 400;
   const unsigned yoe = static_cast<unsigned>(y - era * 400);
@@ -244,6 +261,7 @@ inline std::int64_t mtime_ms(const std::filesystem::path& path) {
   return std::chrono::duration_cast<std::chrono::milliseconds>(system.time_since_epoch()).count();
 }
 
+/** Thread-safety: thread-safe — record(), its only user, holds `mutex` around `confirmed_day`. */
 struct State {
   std::mutex mutex;
   /** Per active file, the day this process last confirmed it holds only that day. */
