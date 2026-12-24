@@ -98,10 +98,24 @@ JSONL and manifest always produce a byte-identical document. Human output is one
 line per contract (state, id, symbol, calls, violations, latest reason) followed by a
 `summary:` line.
 
+## `augur contracts runtime`
+
+```text
+augur contracts runtime <sync|check> [--project <dir>] [--path <repo-relative file>] [--json]
+```
+
+`sync` writes Augur's runtime template to the project's copy and does nothing when the copy is
+already current. `check` compares the copy with the template and exits 1 unless it is current, so a
+gate can refuse a stale or hand-edited copy. The file comes from `augur.contracts.json#runtimeFile`
+unless `--path` names it; its extension picks the TypeScript or the C++ template.
+
+`sync --json` emits `{ project, runtimeFile, previous, written }`, and `check --json` emits
+`{ project, runtimeFile, state }` plus `version` and `sha256` when current or `message` when not.
+
 ## Exit Codes
 
 | Code | Meaning |
 | --- | --- |
 | 0 | command completed (for `check` without `--strict`: always, drift included) |
-| 1 | `check --strict` found drift, or a project/manifest could not be read |
+| 1 | `check --strict` or `contracts runtime check` found drift, or a project/manifest could not be read |
 | 2 | bad invocation (unknown command, missing `--project`/`--fleet`) |
