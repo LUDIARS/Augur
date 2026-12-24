@@ -5,7 +5,7 @@
   "templateRules": [],
   "membership": [
     {
-      "pathPattern": "(^|/)src/cli/(?!tests(?:/|\\.ts$))(?:.*/)?[^/]+$"
+      "pathPattern": "(^|/)src/cli/(?!contracts\\.ts$|tests(?:/|\\.ts$))(?:.*/)?[^/]+$"
     },
     {
       "pathPattern": "(^|/)src/config/(?:.*/)?[^/]+$"
@@ -27,6 +27,9 @@
     },
     {
       "pathPattern": "(^|/)native/tests/(?:app|config)/(?:.*/)?[^/]+$"
+    },
+    {
+      "pathPattern": "(^|/)native/parity/(?:cases|golden)/app\\.(?:mjs|json)$"
     }
   ]
 }

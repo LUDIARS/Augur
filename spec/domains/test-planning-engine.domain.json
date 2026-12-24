@@ -12,6 +12,9 @@
     },
     {
       "pathPattern": "(^|/)native/(?:src|tests)/planning/(?!(?:test_)?catalog)(?:.*/)?[^/]+$"
+    },
+    {
+      "pathPattern": "(^|/)native/parity/(?:cases|golden)/planning\\.(?:mjs|json)$"
     }
   ]
 }

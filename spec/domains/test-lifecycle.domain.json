@@ -30,6 +30,9 @@
     },
     {
       "pathPattern": "(^|/)native/tests/mcp/(?:.*/)?[^/]+$"
+    },
+    {
+      "pathPattern": "(^|/)native/parity/(?:cases|golden)/(?:authoring|ledger|mcp)\\.(?:mjs|json)$"
     }
   ],
   "specRefs": [
