@@ -38,7 +38,7 @@ status: planned
 |---|---|
 | CLI | 起動した利用者の権限で動く。呼び出し元を確かめる仕組みは持たない |
 | MCP | 標準入出力でつながった AI の host の権限で動く |
-| HTTP | loopback だけで待ち受け、資格を確かめない。書く口は、転送の header (`x-forwarded-for`、`x-real-ip`) が loopback の外を指すときだけ 403 とする |
+| HTTP | loopback だけで待ち受ける。書く口は、loopback の外からの要求を 403 とする ([tests-api.md](./tests-api.md#2-http-augur-serve)) |
 
 HTTP をほかの利用者やほかの端末に開かない。サービスの資格の形が決まったら、loopback からでも書く口に求める。
 
