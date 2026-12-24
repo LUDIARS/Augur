@@ -18,6 +18,9 @@
     },
     {
       "pathPattern": "(^|/)templates/contract-runtime/[^/]+$"
+    },
+    {
+      "pathPattern": "(^|/)native/parity/(?:cases|golden)/contracts\\.(?:mjs|json)$"
     }
   ],
   "specRefs": [

@@ -1,11 +1,14 @@
 {
   "name": "native-foundation",
-  "description": "C++ 版 (native/) の土台。 失敗の表し方 (Expected と Error)、 ファイル、 ID、 Node 版と同じ結果にするための文字列・照合順・JSON の読み・schema 検査。 業務の規則は持たない。",
+  "description": "C++ 版 (native/) の土台。 失敗の表し方 (Expected と Error)、 ファイル、 ID、 Node 版と同じ結果にするための文字列・照合順・JSON の読み・schema 検査。 Node 版との突き合わせの枠 (parity/run.mjs と parity/lib) も持つ。 業務の規則は持たない。",
   "presetRules": [],
   "templateRules": [],
   "membership": [
     {
       "pathPattern": "(^|/)native/(?:src|tests)/support/(?:.*/)?[^/]+$"
+    },
+    {
+      "pathPattern": "(^|/)native/parity/(?:run\\.mjs|README\\.md|lib/[^/]+)$"
     }
   ]
 }
