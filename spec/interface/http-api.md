@@ -1,13 +1,11 @@
 # HTTP API
 
-> **Superseded transport (neco 2026-07-30).** Augur ships as a daemon-less CLI;
-> see [Daemon-less CLI](../plan/daemonless-cli.md) and [CLI](./cli.md). This
-> document is retained as the reference for the `CreatePlanRequest` and
-> `PlanResponse` shapes, which the CLI uses unchanged — the schema outlives the
-> transport. The server, the port, and `GET /v1/health` are removed in migration
-> step A3 — **after** its one caller, Anatomia's Test Suggestions bridge, moves to
-> `augur plan --request -` (step A2b). Until then this document describes a live
-> surface.
+> **Opt-in transport.** The CLI is the canonical surface; see [CLI](./cli.md). `augur serve` starts this
+> loopback HTTP shell only when someone asks for it. The plan to remove it (step A3 of
+> [Daemon-less CLI](../plan/daemonless-cli.md)) was withdrawn on 2026-08-23
+> ([Test Management](../plan/test-management.md)). `/v1/plans` and `/v1/health` are described here,
+> `/v1/tests` in [Tests API](./tests-api.md), and the full list is in [README](./README.md).
+> The only caller this document used to name, Anatomia, now runs `augur plan --request - --json`.
 
 `POST /v1/plans` also accepts the optional `focusedTesting` object documented in
 [Focused Testing](../feature/focused-testing.md). Invalid priorities, duplicate domains, empty
@@ -165,10 +163,9 @@ The resulting plan contains a `critical` guardrail for `/search` (explicit 20ms 
 
 ## Retrieve a Stored Plan (Phase 5)
 
-> These two Phase 5 routes will not be built: with the daemon removed, retrieval
-> and deletion are reached by subcommand. They are kept as the description of the
-> operations (id lookup, permanent delete, retention) that
-> [Plan Persistence](../data/persistence.md) carries over to the CLI.
+> These two Phase 5 routes are not implemented: retrieval and deletion are reached by
+> subcommand. They are kept as the description of the operations (id lookup, permanent
+> delete, retention) that [Plan Persistence](../data/persistence.md) carries over to the CLI.
 
 Available only when persistence is enabled; semantics in [Plan Persistence](../data/persistence.md).
 

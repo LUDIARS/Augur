@@ -4,7 +4,7 @@
 
 The CLI brings the Phase 1 engine to the developer's working directory: it gathers local signals (git state, log files, coverage, analyzer outputs), builds a `CreatePlanRequest`, calls `createPlan` directly, and prints the plan. No server required.
 
-Since [Daemon-less CLI](../plan/daemonless-cli.md) (neco 2026-07-30) this is not merely "no server required" — **the CLI is Augur's only surface.** There is no Augur daemon and no port.
+**The CLI is Augur's canonical surface** ([Daemon-less CLI](../plan/daemonless-cli.md), [Test Management](../plan/test-management.md)). Nothing has to be running for it to work. MCP (`augur mcp`) and the opt-in loopback HTTP shell (`augur serve`) call the same operations; the full list is in [README](./README.md).
 
 The engine boundary from the [Implementation Design](../implementation-design.md) holds: **only the CLI layer shells out** (to `git`) and reads files; the engine still receives data, never runs commands.
 
@@ -22,7 +22,10 @@ During the [C++ migration](../plan/2026-12-23-cpp-migration.md) the shim describ
 augur plan [options]           # this document
 augur review-plan --json       # ./review-plan-cli.md
 augur inject <...>             # ./inject-cli.md
+augur contracts <...>          # ./inject-cli.md (lint, report, runtime sync|check)
 augur tests <verb>             # ./tests-cli.md (incl. `tests latency`, the latency runner)
+augur mcp                      # ./tests-api.md (stdio)
+augur serve                    # ./http-api.md, ./tests-api.md (opt-in, loopback)
 ```
 
 `augur inject` is the existing log-injection tool, reached as a subcommand rather than as a second entry point. Future subcommands (e.g. `augur goals` to list the catalog) may be added without breaking these.
@@ -116,7 +119,7 @@ A plan whose suggestions include `critical` items still exits `0`: producing the
 
 The CLI calls `createPlan` directly and performs no planning logic of its own; flags only *assemble the request*. Golden tests on `createPlan` are what hold the contract.
 
-The former CLI↔HTTP parity test is superseded by [Daemon-less CLI](../plan/daemonless-cli.md): there is one surface, so there is no parity to prove. [HTTP API](./http-api.md) is retained as the `CreatePlanRequest`/`PlanResponse` reference — the schema outlives the transport.
+`POST /v1/plans` calls the same `createPlan`, so it adds no behavior of its own. [HTTP API](./http-api.md) is retained as the `CreatePlanRequest`/`PlanResponse` reference.
 
 ## Constraints
 
@@ -130,6 +133,6 @@ The former CLI↔HTTP parity test is superseded by [Daemon-less CLI](../plan/dae
 - [Planning Engine](../feature/planning-engine.md)
 - [Review Plan CLI](./review-plan-cli.md)
 - [Daemon-less CLI](../plan/daemonless-cli.md)
-- [HTTP API](./http-api.md) — superseded transport, retained as schema reference
+- [HTTP API](./http-api.md) — opt-in transport and the request/response schema reference
 - [Implementation Design](../implementation-design.md)
 - [Roadmap](../roadmap.md) — Phase 3
