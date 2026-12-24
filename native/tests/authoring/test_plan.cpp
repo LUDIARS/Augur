@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 // 計画の本体 (test/tests/plan/{plan,latency-guardrail,incident}.test.ts) と、計画の保存
 #include "authoring/incident.hpp"
 #include "authoring/plan.hpp"

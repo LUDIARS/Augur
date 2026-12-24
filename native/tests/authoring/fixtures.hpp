@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // 使い捨てのリポと、小さな分析・計画。test/tests/plan/fixtures.ts と同じもの。
 #include "authoring/plan.hpp"

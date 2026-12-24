@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // 台帳の 1 行 (TestRecord) と実行記録 (RunRecord) の形 (spec/data/test-registry.md)。
 //   中身は schema を通した Json のまま持つ。schema

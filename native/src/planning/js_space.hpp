@@ -1,3 +1,4 @@
+// Domain: test-planning-engine
 #pragma once
 // JS の \s。正規表現の部品を使わずに、同じ文字を空白とみなす。
 #include <cstddef>

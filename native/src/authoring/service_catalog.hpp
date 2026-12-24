@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // Excubitor の一覧 excubitor.catalog.yaml から、サービスの名前とポートだけを読む
 // (src/tests/latency/service-catalog.ts)。YAML 全体は読まない。

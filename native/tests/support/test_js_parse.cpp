@@ -1,3 +1,4 @@
+// Domain: native-foundation
 // 文は Node 22 の JSON.parse が出したもの。
 #include "support/js_parse.hpp"
 

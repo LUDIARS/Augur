@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // 実行記録の報告 (src/tests/report.ts)。
 #include "ledger/registry.hpp"

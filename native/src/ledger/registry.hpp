@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // テスト台帳 <リポ>/.augur/tests.jsonl の読み書き (spec/data/test-registry.md §2)。
 // Node 版と同じ lock・同じ並び・同じ項目の順で書くので、どちらの版からも同時に使える。

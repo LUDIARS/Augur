@@ -1,3 +1,4 @@
+// Domain: contract-observation
 #pragma once
 // weaver の JSONL の 1 行を契約の観測に直す (src/contracts/events.ts)。
 //   実行時の contract() が書く 3

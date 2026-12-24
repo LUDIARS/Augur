@@ -1,3 +1,4 @@
+// Domain: contract-observation
 #pragma once
 // 契約がディスクに触れる所 (src/contracts/project.ts)。リポの外を指すパスとリンクはここで断る。
 //   project_dir は呼び出し側に渡されたまま受け取る (相対なら作業フォルダから)

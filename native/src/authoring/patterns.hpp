@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // 元の TS が正規表現と zod でしていたことのうち、この部だけで使う小さな部品。
 #include "support/error.hpp"

@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // Anatomia の入口の一覧から HTTP の経路を取り出す (src/tests/latency/routes.ts)。
 // 動詞とパスは、Anatomia

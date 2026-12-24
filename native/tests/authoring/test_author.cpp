@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 // 計画からテストを作る所 (test/tests/author/*.test.ts)。Claude は node の小さな身代わり
 #include "authoring/operations.hpp"
 #include "authoring/patterns.hpp"

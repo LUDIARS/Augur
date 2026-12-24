@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #include "app/command.hpp"
 #include "contracts/summary.hpp"
 #include "ledger/execution.hpp"

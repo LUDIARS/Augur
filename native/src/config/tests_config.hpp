@@ -1,3 +1,4 @@
+// Domain: service-runtime
 #pragma once
 //<リポ>/.augur/tests.config.json (spec/data/test-registry.md)。
 #include "support/error.hpp"

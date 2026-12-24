@@ -1,3 +1,4 @@
+// Domain: contract-observation
 #include "contracts/summary.hpp"
 
 #include "contracts/operations.hpp"

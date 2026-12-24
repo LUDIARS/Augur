@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // stdio の MCP (JSON-RPC 2.0 を 1 行に 1 つ)。Node 版の @modelcontextprotocol/sdk 1.30.0 が、道具と
 // 資源だけを持つサーバーとして返すものと同じ形で答える。

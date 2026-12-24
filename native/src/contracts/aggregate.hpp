@@ -1,3 +1,4 @@
+// Domain: contract-observation
 #pragma once
 // 契約の観測を、契約ごとの判定の材料にまとめる (src/contracts/aggregate.ts)。
 //   数えるのは、今のソースが名乗っている印から来た観測だけ。ほかのリポの同じ名前の契約や、

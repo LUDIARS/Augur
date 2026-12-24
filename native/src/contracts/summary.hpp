@@ -1,3 +1,4 @@
+// Domain: contract-observation
 #pragma once
 // 契約の観測のまとめのうち、テストの報告 (tests report / flag) が使う部分。
 #include "support/error.hpp"

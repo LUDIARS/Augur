@@ -1,3 +1,4 @@
+// Domain: contract-observation
 #pragma once
 // augur.inject.json と fleet ファイルの形、対象の選び方 (src/inject/{manifest,glob}.ts)
 #include "support/error.hpp"

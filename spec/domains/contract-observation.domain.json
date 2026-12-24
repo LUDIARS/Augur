@@ -15,6 +15,9 @@
     },
     {
       "pathPattern": "(^|/)test/contracts/(?:.*/)?[^/]+$"
+    },
+    {
+      "pathPattern": "(^|/)templates/contract-runtime/[^/]+$"
     }
   ],
   "specRefs": [

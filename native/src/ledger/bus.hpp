@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // テストのコマンドを動かす所 (src/bus)。シェルは通さない。wrapper は、設定のコマンドの
 // {cmd}・{cwd}・{cwd_posix} を埋めてから、local と同じように動かす。

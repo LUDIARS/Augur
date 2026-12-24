@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // Anatomia の CLI (<Anatomia>/bin/anatomia.mjs) を呼ぶ所。ここ以外から Anatomia を起動しない。
 // Anatomia 側も C++ へ移行中なので、入口が変わったら直すのはこの 1 か所にする。

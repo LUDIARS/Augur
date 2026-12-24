@@ -1,3 +1,4 @@
+// Domain: test-planning-engine
 // 旗から依頼を組み立てるところ (test/cli/plan.test.ts から)。git は身代わり。
 #include "planning/request.hpp"
 

@@ -1,3 +1,4 @@
+// Domain: contract-observation
 // C++ への差し込み (test/unit/inject/{contract-wrap-cpp,glob}.test.ts)
 #include "contracts/cpp_symbols.hpp"
 #include "contracts/inject_manifest.hpp"

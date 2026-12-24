@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // テスト計画を作る (src/tests/plan/plan.ts)。分析か障害の記録から対象を選び、上限に収め、保存する。
 #include "anatomia/anatomia.hpp"

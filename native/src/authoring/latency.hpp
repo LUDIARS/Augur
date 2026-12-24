@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // tests latency: 動いているサービスの、引数の無い GET を順に測る
 // (src/tests/latency/{measure,runner}.ts)。サービスの起動はしない。

@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // 台帳と実行記録に対する操作 (src/operations/tests.ts)。CLI と MCP が同じ関数を呼ぶ。
 // repo_path は絶対パス。返す JSON は Node 版と同じ形。exit_code は CLI の終了コード

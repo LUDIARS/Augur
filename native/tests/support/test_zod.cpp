@@ -1,3 +1,4 @@
+// Domain: native-foundation
 // 文と順は zod 3.25 のもの。
 #include "support/error.hpp"
 #include "support/js_parse.hpp"

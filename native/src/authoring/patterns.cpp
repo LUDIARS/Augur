@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #include "authoring/patterns.hpp"
 
 #include "support/js_parse.hpp"

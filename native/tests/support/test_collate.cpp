@@ -1,3 +1,4 @@
+// Domain: native-foundation
 // 正解は Node 22 (ICU 78) の
 // localeCompare。印字文字の全体の順と、長さ・大文字小文字の効き方を見る。
 #include "support/collate.hpp"

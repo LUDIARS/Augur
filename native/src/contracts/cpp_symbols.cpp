@@ -1,3 +1,4 @@
+// Domain: contract-observation
 #include "contracts/cpp_symbols.hpp"
 
 #include "lapilli/text.hpp"

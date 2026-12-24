@@ -1,3 +1,4 @@
+// Domain: native-foundation
 #pragma once
 // JSON.parse と同じ読み方。Praeforma native (src/pf/json/js_parse, 55479bb) に、V8
 // と同じ失敗の文を足したもの。 lapilli::json::parse (nlohmann) との違い:

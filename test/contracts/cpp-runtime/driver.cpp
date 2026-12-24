@@ -1,3 +1,4 @@
+// Domain: contract-observation
 // Test driver for templates/contract-runtime/contract-runtime.hpp.
 //
 //   driver <epoch-ms> <scenario>

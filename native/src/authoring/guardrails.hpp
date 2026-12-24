@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // 応答時間の番人 (src/tests/latency/{budgets,guardrails,plan-sources}.ts)。Web/API のサービスには、
 // 頼まれなくても EG-C01 (api_latency p95 <= 1000ms) を 1 つ置き、Elegantia の予算ごとに足す。

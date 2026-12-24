@@ -1,3 +1,4 @@
+// Domain: contract-observation
 #include "app/command.hpp"
 #include "contracts/inject_command.hpp"
 #include "contracts/operations.hpp"

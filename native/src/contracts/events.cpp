@@ -1,3 +1,4 @@
+// Domain: contract-observation
 #include "contracts/events.hpp"
 
 #include "support/ids.hpp"

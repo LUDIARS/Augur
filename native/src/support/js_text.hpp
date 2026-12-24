@@ -1,3 +1,4 @@
+// Domain: native-foundation
 #pragma once
 // JS の文字列のうち、UTF-8 では表せない所。String#slice は絵文字の途中でも切るので、
 // 対にならないサロゲートが 1 つ残る。Node 版はそれを "\ude00" の形で実行記録と標準出力に書く。

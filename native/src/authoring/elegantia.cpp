@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #include "authoring/elegantia.hpp"
 
 #include "authoring/patterns.hpp"

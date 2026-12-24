@@ -1,3 +1,4 @@
+// Domain: contract-observation
 #pragma once
 // 各リポへ配る契約の実行時 (src/contracts/runtime-{template,files}.ts)。
 //   先頭の行が雛形の版と本文の sha256 を名乗るので、手で直した写しと古い写しを見分けられる

@@ -1,3 +1,4 @@
+// Domain: test-planning-engine
 #pragma once
 // plan と review-plan の中身。コマンドと MCP、tests plan (authoring) が同じ関数を呼ぶ。
 #include "planning/facts.hpp"

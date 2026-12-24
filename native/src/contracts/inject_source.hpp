@@ -1,3 +1,4 @@
+// Domain: contract-observation
 #pragma once
 // 1 つの C++ のソースへの契約の差し込み・点検・取り外し
 // (src/inject/{contract-scan,cpp-contract-apply,cpp-contract-remove,check,markers}.ts)。

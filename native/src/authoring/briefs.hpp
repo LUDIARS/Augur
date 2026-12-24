@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // 候補を計画の対象 (TestTarget) にする: 置き場所、runner、依頼文 (src/tests/plan/briefs.ts)。
 #include "authoring/targets.hpp"

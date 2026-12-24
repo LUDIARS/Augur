@@ -24,6 +24,12 @@
     },
     {
       "pathPattern": "(^|/)test/tests/(?:.*/)?[^/]+$"
+    },
+    {
+      "pathPattern": "(^|/)native/(?:src|tests)/(?:anatomia|authoring|ledger|model)/(?:.*/)?[^/]+$"
+    },
+    {
+      "pathPattern": "(^|/)native/tests/mcp/(?:.*/)?[^/]+$"
     }
   ],
   "specRefs": [

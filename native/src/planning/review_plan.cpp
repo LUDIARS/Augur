@@ -1,3 +1,4 @@
+// Domain: test-planning-engine
 // 計画から点検の要否への読み替えは、ここに置く。点検の段は Revisor の言葉で、計画の規則
 // (create_plan) には持ち込まない。
 #include "planning/operations.hpp"

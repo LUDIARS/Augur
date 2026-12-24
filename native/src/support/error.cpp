@@ -1,3 +1,4 @@
+// Domain: native-foundation
 #include "support/error.hpp"
 
 namespace augur {

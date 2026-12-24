@@ -1,3 +1,4 @@
+// Domain: target-catalog
 #pragma once
 // 体験の目標と、それを確かめるテストの型 (spec/data/experience-goal-catalog.md の写し)。
 #include "planning/target.hpp"

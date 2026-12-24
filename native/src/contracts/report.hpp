@@ -1,3 +1,4 @@
+// Domain: contract-observation
 #pragma once
 // まとめの見せ方 (src/contracts/{acceptance,report-format}.ts)。summary は ContractAccumulator
 // が作った JSON

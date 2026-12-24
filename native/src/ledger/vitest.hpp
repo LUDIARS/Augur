@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // vitest の JSON reporter (src/tests/runners/vitest*.ts)。
 #include "ledger/runners.hpp"

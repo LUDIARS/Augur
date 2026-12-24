@@ -1,3 +1,4 @@
+// Domain: test-planning-engine
 #pragma once
 // 測る値の上限。頼み手が書いたものと、目録の既定値の両方に使う。
 #include "support/zod.hpp"

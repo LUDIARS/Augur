@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // 動かすテストの選び方 (src/tests/bundle.ts)。
 #include "ledger/registry.hpp"

@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // テスト計画の形と、<データ>/test-plans/plan_<ULID>.json への保存 (spec/data/persistence.md)。
 #include "support/error.hpp"

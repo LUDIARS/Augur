@@ -1,3 +1,4 @@
+// Domain: contract-observation
 #pragma once
 // C++ のソースから、契約の関数と条件を見つける (src/contracts/cpp/)。
 //   位置は全部 UTF-16 の数。Node 版がその位置で切り貼りし、tree-sitter の誤りの直し方も入力の

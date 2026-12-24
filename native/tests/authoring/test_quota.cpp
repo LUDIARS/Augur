@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 // 優先度の点数と、business ドメインの上限 (test/tests/plan/{priority,quota}.test.ts)
 #include "authoring/quota.hpp"
 #include "authoring/targets.hpp"

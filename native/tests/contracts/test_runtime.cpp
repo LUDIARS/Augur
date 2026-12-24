@@ -1,3 +1,4 @@
+// Domain: contract-observation
 // 配る実行時の写し (test/contracts/{runtime-template,runtime-cpp-*,runtime-cli}.test.ts) と、
 // 雛形そのものの動き (test/contracts/runtime-cpp.test.ts)。
 //   runtime_driver は雛形を取り込んだだけの小さなプログラム、wrapped は augur が契約を差し込んだ

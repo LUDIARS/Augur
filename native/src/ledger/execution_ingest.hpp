@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // tests ingest / seal: Revisor の実行器がノードごとに報告したものから、テストの結果と、
 // 封印した実行記録を作る (src/tests/execution/ingest.ts)。seal

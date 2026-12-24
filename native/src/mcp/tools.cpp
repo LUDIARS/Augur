@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #include "mcp/tools.hpp"
 
 #include "authoring/operations.hpp"

@@ -1,3 +1,4 @@
+// Domain: contract-observation
 #pragma once
 // 契約のコマンドの中身。引数を読むのは commands.cpp と inject_command.cpp
 #include "contracts/aggregate.hpp"

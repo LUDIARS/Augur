@@ -1,3 +1,4 @@
+// Domain: test-planning-engine
 #pragma once
 // plan の旗から CreatePlanRequest を組み立てる (spec/interface/cli.md の Options)。
 #include "app/args.hpp"

@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // 計画の対象を台帳とファイルに書く (src/tests/author/write.ts)。
 #include "ledger/registry.hpp"

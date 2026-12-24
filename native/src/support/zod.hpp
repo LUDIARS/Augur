@@ -1,3 +1,4 @@
+// Domain: native-foundation
 #pragma once
 // zod v3 のうち、Augur の schema が使う部分の写し。Praeforma native (src/pf/zod, 55479bb)
 // から持ってきて、 passthrough・startsWith・datetime を足し、使わない部分

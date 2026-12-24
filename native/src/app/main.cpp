@@ -1,3 +1,4 @@
+// Domain: service-runtime
 // augur の実行ファイル。引数・標準入出力・作業フォルダを用意して run_cli に渡すだけ。
 #include "app/command.hpp"
 #include "config/augur_config.hpp"

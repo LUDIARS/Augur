@@ -1,3 +1,4 @@
+// Domain: test-planning-engine
 #pragma once
 // 計画の根拠。提案・直し方・危険はどれも、ここで振った番号を指す。
 #include "planning/facts.hpp"

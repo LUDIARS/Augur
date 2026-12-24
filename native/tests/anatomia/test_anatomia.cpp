@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 // Anatomia の代わりに、引数で答えを選ぶ小さなスクリプトを置いて確かめる。
 #include "anatomia/anatomia.hpp"
 #include "support/files.hpp"

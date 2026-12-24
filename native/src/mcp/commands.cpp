@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #include "app/command.hpp"
 #include "config/augur_config.hpp"
 #include "mcp/server.hpp"

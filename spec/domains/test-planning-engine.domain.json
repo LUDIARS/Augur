@@ -9,6 +9,9 @@
     },
     {
       "pathPattern": "(^|/)src/schema/(?:.*/)?[^/]+$"
+    },
+    {
+      "pathPattern": "(^|/)native/(?:src|tests)/planning/(?!(?:test_)?catalog)(?:.*/)?[^/]+$"
     }
   ]
 }

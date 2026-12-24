@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // fetch(url) の GET のうち、この部で使う分。失敗の文は Node の fetch と同じにする。
 #include <chrono>

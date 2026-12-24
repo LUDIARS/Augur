@@ -1,3 +1,4 @@
+// Domain: target-catalog
 #include "planning/catalog.hpp"
 
 namespace augur::planning {

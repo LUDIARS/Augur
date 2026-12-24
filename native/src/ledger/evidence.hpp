@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // テストの結果を、Praeforma の UX シナリオの証拠として届ける (src/tests/evidence.ts、
 // spec/interface/praeforma-evidence.md)。

@@ -1,3 +1,4 @@
+// Domain: contract-observation
 #include "contracts/inject_source.hpp"
 
 #include "contracts/cpp_symbols.hpp"

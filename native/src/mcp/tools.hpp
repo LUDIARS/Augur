@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // augur mcp が見せる道具と資源 (src/mcp/server.ts)。中身は CLI と同じ operations を呼ぶ。
 #include "config/augur_config.hpp"

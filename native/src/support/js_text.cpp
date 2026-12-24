@@ -1,3 +1,4 @@
+// Domain: native-foundation
 #include "support/js_text.hpp"
 
 #include <algorithm>

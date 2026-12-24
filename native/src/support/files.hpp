@@ -1,3 +1,4 @@
+// Domain: native-foundation
 #pragma once
 // ファイルの読み書き。失敗の文は Node の fs と同じ形 ("ENOENT: no such file or directory, open
 // '…'")。

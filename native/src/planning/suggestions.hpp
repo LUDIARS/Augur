@@ -1,3 +1,4 @@
+// Domain: test-planning-engine
 #pragma once
 // テストの提案と直し方。目的ごとの規則 (rules.cpp) と、どの目的にも足すもの (suggestions.cpp)。
 #include "planning/evidence.hpp"
