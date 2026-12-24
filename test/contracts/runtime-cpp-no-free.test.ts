@@ -8,9 +8,15 @@ const TEMPLATE = readFileSync(resolve(import.meta.dirname, '..', '..', 'template
 const code = TEMPLATE.split('\n').filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line)).join('\n');
 
 describe('C++ contract runtime environment reads', () => {
-  it('copies getenv at once and never calls free or _dupenv_s', () => {
+  it('copies the value at once and never calls free or _dupenv_s', () => {
     expect(code).not.toMatch(/\bfree\s*\(/);
     expect(code).not.toMatch(/_dupenv_s/);
     expect(code).toMatch(/std::getenv\(name\)/);
+  });
+
+  // AIFormat RULE_CODE_CPP C9.4: warnings are fixed, not switched off inside a shared header.
+  it('reads with getenv_s on MSVC instead of silencing C4996', () => {
+    expect(code).toMatch(/::getenv_s\(&size, value\.data\(\), value\.size\(\), name\)/);
+    expect(code).not.toMatch(/#\s*pragma\s+warning/);
   });
 });

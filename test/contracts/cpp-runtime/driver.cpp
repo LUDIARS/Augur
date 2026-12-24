@@ -8,12 +8,16 @@
 // suite. Results are printed to stdout for the test to compare.
 #include "../../../templates/contract-runtime/contract-runtime.hpp"
 
-#include <cstdlib>
+#include <charconv>
+#include <cstdint>
+#include <cstdio>
 #include <initializer_list>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <system_error>
 
 namespace {
 
@@ -105,7 +109,11 @@ int archive_names(int argc, char** argv) {
 int main(int argc, char** argv) {
   if (argc >= 3 && std::string(argv[2]) == "archive-names") return archive_names(argc, argv);
   if (argc != 3) return 64;
-  augur::testing::now_override().store(std::stoll(argv[1]));
+  const std::string_view now = argv[1];
+  std::int64_t epoch_ms = 0;
+  const auto read = std::from_chars(now.data(), now.data() + now.size(), epoch_ms);
+  if (read.ec != std::errc{} || read.ptr != now.data() + now.size()) return 64;
+  augur::testing::now_override().store(epoch_ms);
   const std::string scenario = argv[2];
   if (scenario == "verdicts") return verdicts();
   if (scenario == "ok") return ok();

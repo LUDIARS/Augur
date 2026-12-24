@@ -8,8 +8,8 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cmath>
-#include <cstdlib>
 #include <filesystem>
 
 namespace augur {
@@ -78,7 +78,8 @@ Expected<int> port_from_environment(int fallback) {
     const bool numeric =
         !digits.empty() && digits.size() < 8 &&
         std::all_of(digits.begin(), digits.end(), [](char c) { return c >= '0' && c <= '9'; });
-    const int port = numeric ? std::atoi(digits.c_str()) : 0;
+    int port = 0;
+    if (numeric) std::from_chars(digits.data(), digits.data() + digits.size(), port);
     if (port <= 0 || port > 65535)
         return Unexpected(failed("AUGUR_PORT must be a valid port number, got \"" + raw + "\""));
     return port;

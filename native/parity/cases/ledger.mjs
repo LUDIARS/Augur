@@ -278,6 +278,9 @@ function observedByTests(box) {
     'say("contract observed", "C-1", {}, new Date().toISOString());',
     'say("contract observed", "C-1", {}, new Date(Date.now() - 3600_000).toISOString());',
     'say("contract violated", "C-3", { phase: "post", reason: "負の値" }, new Date().toISOString());',
+    // The report keeps only what falls inside the run. On Windows the clocks of two processes can
+    // differ by some milliseconds, so the last line must not sit right at the end of the run.
+    "setTimeout(() => {}, 200);",
     "",
   ].join("\n"));
 }
