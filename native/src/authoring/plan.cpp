@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <iterator>
 #include <map>
 #include <thread>
 
@@ -78,7 +79,11 @@ Expected<Json> parse_analysis(const Json& raw) {
     return parsed;
 }
 
-Expected<Json> analysis_for(const Json& source, const std::string& repo_path,
+bool without_impact(const Json& source) {
+    return source.contains("noImpact") && source.at("noImpact").get<bool>();
+}
+
+Expected<Json> analysis_for(const Json& source, const Workspace& workspace,
                             const PlanDependencies& dependencies) {
     if (source.contains("analysis")) return parse_analysis(source.at("analysis"));
     if (source.at("type") == "experience")
@@ -93,18 +98,22 @@ Expected<Json> analysis_for(const Json& source, const std::string& repo_path,
     }
     std::optional<std::string> base;
     if (source.contains("base")) base = text_of(source, "base");
-    return dependencies.analyze(repo_path, base);
+    std::optional<int> caller_depth;
+    if (!without_impact(source)) caller_depth = workspace.config.caller_depth;
+    return dependencies.analyze(workspace.repo_path, base, caller_depth);
 }
 
 using Impact = std::map<std::string, std::vector<std::string>>;
 
-// 変わった関数ごとの呼び出し元。Anatomia は 1 回ごとに起動するので、4 つまで並べる
+// 変わった関数ごとの呼び出し元。分析に入っていない分だけ聞く。Anatomia は 1 回ごとに起動するので、
+// 4 つまで並べる
 Expected<Impact> impact_by_anchor(const Json& analysis, const Workspace& workspace, bool no_impact,
                                   const PlanDependencies& dependencies) {
     const std::vector<std::string> pending = changed_anchors(analysis);
     std::map<std::string, double> fan_in;
     for (const Json& metric : analysis.at("quality").at("changedFunctions"))
         fan_in[text_of(metric, "anchor")] = metric.at("fanIn").get<double>();
+    const auto reported = reported_callers(analysis, workspace.config.caller_depth);
     std::vector<std::vector<std::string>> found(pending.size());
     std::vector<std::optional<Error>> errors(pending.size());
     std::atomic<std::size_t> cursor = 0;
@@ -114,6 +123,12 @@ Expected<Impact> impact_by_anchor(const Json& analysis, const Workspace& workspa
             const std::string& anchor = pending[at];
             const auto known = fan_in.find(anchor);
             if (no_impact || (known != fan_in.end() && known->second == 0)) continue;
+            if (const auto listed = reported.find(anchor); listed != reported.end()) {
+                std::copy_if(listed->second.begin(), listed->second.end(),
+                             std::back_inserter(found[at]),
+                             [&](const std::string& caller) { return caller != anchor; });
+                continue;
+            }
             const auto hits =
                 dependencies.callers(anchor, workspace.repo_path, workspace.config.caller_depth);
             if (!hits) {
@@ -287,8 +302,9 @@ Expected<Json> plan_header(const Json& source, const Json& analysis, const Works
 PlanDependencies PlanDependencies::system(const std::string& home) {
     const Anatomia anatomia = Anatomia::locate(home);
     return {
-        [anatomia](const std::string& repo, const std::optional<std::string>& base) {
-            return anatomia.pr_review(repo, base);
+        [anatomia](const std::string& repo, const std::optional<std::string>& base,
+                   const std::optional<int>& caller_depth) {
+            return anatomia.pr_review(repo, base, caller_depth);
         },
         [anatomia](const std::string& repo) { return anatomia.domains_program(repo); },
         [anatomia](const std::string& name, const std::string& repo, int depth) {
@@ -327,7 +343,7 @@ Expected<Json> create_test_plan(const std::string& repo_path, const std::optiona
     if (source.at("type") == "incident")
         return plan_incident(text_of(source, "file"), workspace, plans, runs, dependencies);
 
-    AUGUR_TRY(const Json analysis, analysis_for(source, workspace.repo_path, dependencies));
+    AUGUR_TRY(const Json analysis, analysis_for(source, workspace, dependencies));
     if (!analysis.at("diff").at("available").get<bool>())
         return Unexpected(input_error("analysis.diff.available must be true"));
     AUGUR_TRY(Json plan, plan_header(source, analysis, workspace));
@@ -340,9 +356,8 @@ Expected<Json> create_test_plan(const std::string& repo_path, const std::optiona
         return plans.save(std::move(plan), workspace.repo_path);
     }
 
-    const bool no_impact = source.contains("noImpact") && source.at("noImpact").get<bool>();
     AUGUR_TRY(const Impact impacted,
-              impact_by_anchor(analysis, workspace, no_impact, dependencies));
+              impact_by_anchor(analysis, workspace, without_impact(source), dependencies));
     const std::string evidence = source.at("type") == "pr" ? text_or(source, "title", "") + "\n" +
                                                                  text_or(source, "body", "")
                                                            : "";

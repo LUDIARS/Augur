@@ -32,7 +32,7 @@ updated: 2026-08-23
 |---|---|---|
 | `PrDiffReview` | `anatomia pr-review --repo <wt> [--base <ref>] --json` を Augur が spawn (`--analyze`)、または Revisor が gate で得た JSON を `--analysis <file>` で渡す | `diff.anchors.{added,changed}` = 直接対象。`domain.dualLayer.unclassifiedAnchors` = ブロッカー。`domain.targetDomains` = ビジネスドメイン所属。`architecture.changedViolations` / `quality.changedFunctions` (cyclomatic / fanIn / fanOut) = 優先度 |
 | プログラムドメイン所属 | `anatomia domains program --repo <wt> --json` | 変更 anchor → program domain id |
-| 影響範囲 | 変更 anchor ごとに `anatomia callers <name> --repo <wt> --json` を `impact.callerDepth` 段 (既定 2) | `impacted` 集合。assurance の対象拡張と、バンドル選択 |
+| 影響範囲 | `pr-review` に `--caller-depth <impact.callerDepth>` (既定 2) を付け、同じ 1 回の解析が返す `impact` を読む。`impact` が無い・段数が違う・載っていない変更 anchor があるときは、その anchor だけ `anatomia callers <anchor> --repo <wt> --json` を段数ぶん辿る | `impacted` 集合。assurance の対象拡張と、バンドル選択 |
 | 入口距離 | `PrDiffReview` / ContextBundle の `nearestEntries` (あれば) | entry point に近い変更ほど `runtime: true` を付ける |
 
 Anatomia CLI の場所は既存の逆方向設定 (`ANATOMIA_AUGUR_DIR`) と対称に

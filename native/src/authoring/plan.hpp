@@ -14,7 +14,9 @@
 namespace augur::authoring {
 
 struct PlanDependencies {
-    std::function<Expected<Json>(const std::string& repo, const std::optional<std::string>& base)>
+    // caller_depth を渡すと、呼び出し元も同じ解析で返すよう頼む
+    std::function<Expected<Json>(const std::string& repo, const std::optional<std::string>& base,
+                                 const std::optional<int>& caller_depth)>
         analyze;
     std::function<Expected<Json>(const std::string& repo)> domains;
     // 複数のスレッドから同時に呼ぶ

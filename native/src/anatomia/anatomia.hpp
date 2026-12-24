@@ -4,6 +4,7 @@
 // Anatomia 側も C++ へ移行中なので、入口が変わったら直すのはこの 1 か所にする。
 #include "support/error.hpp"
 
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -16,8 +17,10 @@ struct Anatomia {
     static Anatomia locate(const std::string& home);
 
     // 返すのは schema を通した JSON。知らない項目も残す (分析の内容から番号を作る所があるため)
+    // caller_depth を渡すと、変わった関数の呼び出し元も同じ 1 回の解析で返すよう頼む
     [[nodiscard]] Expected<zod::Json> pr_review(
-        const std::string& repo_path, const std::optional<std::string>& base = std::nullopt) const;
+        const std::string& repo_path, const std::optional<std::string>& base = std::nullopt,
+        const std::optional<int>& caller_depth = std::nullopt) const;
     [[nodiscard]] Expected<zod::Json> domains_program(const std::string& repo_path) const;
     [[nodiscard]] Expected<zod::Json> entrypoints(const std::string& repo_path) const;
     [[nodiscard]] Expected<zod::Json> where(const std::string& task,
@@ -45,5 +48,9 @@ Expected<PrImpact> analyze_pr(const Anatomia& anatomia, const std::string& repo_
 zod::SchemaPtr pr_review_schema();
 // diff.anchors の added と changed。重複なしで UTF-16 の順
 std::vector<std::string> changed_anchors(const zod::Json& review);
+// 分析に入っている、変わった関数ごとの呼び出し元。ちょうどこの段数のものが無ければ空
+// (引数を知らない版の Anatomia か、よそで作った分析)。足りない分は callers に聞く
+std::map<std::string, std::vector<std::string>> reported_callers(const zod::Json& review,
+                                                                 int caller_depth);
 
 } // namespace augur

@@ -140,4 +140,35 @@ describe('deterministic test planning', () => {
     expect(target.brief.mustAssert.join(' ')).toContain('calculate');
     expect(target.brief.mustNot).toEqual(['network', 'real database', 'sleep']);
   });
+
+  it('takes the callers from the review and asks Anatomia only when it lists none', async () => {
+    const create = async (impact: Record<string, unknown> | undefined, noImpact?: boolean) => {
+      const root = mkdtempSync(join(tmpdir(), 'augur-plan-impact-'));
+      const repo = join(root, 'repo');
+      repository(repo);
+      const fixture = analysis(impact === undefined ? {} : { impact });
+      const metric = fixture.quality.changedFunctions[0]!;
+      metric.fanIn = 2;
+      const anchor = metric.anchor;
+      const asked: string[] = [];
+      const depths: Array<number | undefined> = [];
+      const result = await plan({ repoPath: repo, source: { type: 'pr', base: 'main', ...(noImpact === undefined ? {} : { noImpact }) } }, {
+        ...stores(root),
+        domains: async () => program(),
+        analyze: async (_repo, _base, callerDepth) => { depths.push(callerDepth); return fixture; },
+        callers: async (name) => {
+          asked.push(name);
+          return ['z', 'c', anchor].map((caller) => ({ name: caller, signature: '', filePath: 'src/a.ts', startLine: 1, endLine: 2, anchor: caller, fanIn: 0, fanOut: 0 }));
+        },
+        ...offlineLatency,
+      });
+      return { impacted: result.targets[0]!.impacted, asked, depths, anchor };
+    };
+    const anchor = analysis().quality.changedFunctions[0]!.anchor;
+    const listed = await create({ callerDepth: 2, callers: { [anchor]: ['c', anchor, 'z'] } });
+    expect(listed).toMatchObject({ impacted: ['c', 'z'], asked: [], depths: [2] });
+    const older = await create(undefined);
+    expect(older).toMatchObject({ impacted: listed.impacted, asked: [anchor], depths: [2] });
+    expect(await create(undefined, true)).toMatchObject({ impacted: [], asked: [], depths: [undefined] });
+  });
 });

@@ -7,7 +7,7 @@ import { augurRoot, record, testId } from "../lib/sandbox.mjs";
 import { closeService, portMask, service } from "../lib/service.mjs";
 
 const fixture = (name) => JSON.parse(readFileSync(join(augurRoot, "test", "tests", "fixtures", "anatomia", name), "utf8"));
-/** The recorded pr-review, reduced to its first functions: Augur starts Anatomia once per anchor. */
+/** The recorded pr-review, reduced to its first functions: without `impact`, Augur starts Anatomia once per anchor. */
 function smallReview() {
   const review = fixture("pr-review.json");
   const keep = new Set(review.diff.anchors.all.slice(0, 5));
@@ -186,6 +186,8 @@ export default [
   tests("plan from an analysis run without impact", ["plan", "--analyze", "--no-impact", "--pr", "12"]),
   tests("plan from an analysis file", ["plan", "--analysis", "../analysis.json", "--json"], { setup: (box) => { analysed(box); box.write("analysis.json", smallReview()); } }),
   tests("plan needs one source", ["plan"]),
+  tests("plan from an analysis run that lists the callers", ["plan", "--analyze", "--json"], { setup: (box) => { const review = analysis({ functions: [metric("b1", 2)] }); world(box, { review: { ...review, impact: { callerDepth: 2, callers: { b1: ["z9", "b1", "c3"] } } } }); } }),
+  tests("plan from an analysis run that lists the callers of another depth", ["plan", "--analyze", "--json"], { setup: (box) => { const review = analysis({ functions: [metric("b1", 2)] }); world(box, { review: { ...review, impact: { callerDepth: 1, callers: { b1: ["z9"] } } }, answers: { callers: { hits: [hit("c3"), hit("b1")] } } }); } }),
   tests("plan rejects two sources", ["plan", "--analyze", "--analysis", "x.json"]),
   tests("plan rejects an incident with an analysis", ["plan", "--analyze", "--incident", "x.json"]),
   tests("plan without Anatomia", ["plan", "--analyze"], { setup: (box) => box.repository() }),

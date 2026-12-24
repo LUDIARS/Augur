@@ -114,7 +114,8 @@ const vitest = (records, spec) => (box) => {
 const assertions = (list, extra = {}) => ({ files: [{ name: "test/example.test.ts", assertionResults: list, ...extra }] });
 const FILE_LEVEL = record({ name: "test/example.test.ts" });
 
-function changed(box) {
+/** With `impact`, the analysis itself lists the callers and Augur need not ask for them. */
+function changed(box, impact) {
   box.repository({ impact: { callerDepth: 1 }, records: [
     record({ name: "changed directly", anchors: ["z-other", "anchor-b"] }),
     record({ name: "reached by a caller", anchors: ["anchor-c", "anchor-a"] }),
@@ -124,6 +125,7 @@ function changed(box) {
   ] });
   const review = JSON.parse(readFileSync(join(augurRoot, "test", "tests", "fixtures", "anatomia", "pr-review.json"), "utf8"));
   review.diff.anchors = { ...review.diff.anchors, added: [], changed: ["anchor-b"], all: ["anchor-b"] };
+  if (impact !== undefined) review.impact = impact;
   box.anatomia({
     "pr-review": review,
     callers: { hits: ["anchor-a", "anchor-b", "anchor-c"].map((anchor) => ({ name: anchor, signature: "", filePath: "src/a.ts", startLine: 1, endLine: 2, anchor, fanIn: 0, fanOut: 0 })) },
@@ -533,6 +535,7 @@ export default [
   verb("run a test with a negative duration", ["run", "--bundle", "all"], { setup: vitest([record()], assertions([{ fullName: "suite works", status: "passed", duration: -1 }])) }),
   verb("run by change", ["run", "--bundle", "pr", "--json"], { setup: changed, files: [...ledgerFiles, "Anatomia/calls.jsonl"] }),
   verb("run by change against a base", ["run", "--bundle", "pr:origin/main", "--for-revisor"], { setup: changed, files: [...ledgerFiles, "Anatomia/calls.jsonl"] }),
+  verb("run by change with the callers in the analysis", ["run", "--bundle", "pr", "--json"], { setup: (box) => changed(box, { callerDepth: 1, callers: { "anchor-b": ["anchor-a", "anchor-b"] } }), files: [...ledgerFiles, "Anatomia/calls.jsonl"] }),
   verb("run by change without Anatomia", ["run", "--bundle", "pr", "--for-revisor"]),
   verb("run promotes a candidate", ["run", "--bundle", `ids:${PASSING}, ${COMMAND},,t-unknown`], { setup: (box) => box.repository({ records: [record({ status: "candidate" }), command("command passes", ["true"], { status: "retired", retiredAt: "2026-01-01T00:00:00.000Z" })] }) }),
   verb("run promotes no candidate when asked", ["run", "--bundle", `ids:${PASSING}`, "--no-promote"], { setup: (box) => box.repository({ records: [record({ status: "candidate" })] }) }),

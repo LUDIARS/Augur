@@ -50,6 +50,8 @@ shell 不要、`--json` で機械可読、exit code は下表。
 
 - `--analyze`: Augur が `AUGUR_ANATOMIA_DIR` の Anatomia CLI を spawn し `pr-review` /
   `domains program` / `callers` を取る。Anatomia が無ければ exit 2。
+  `pr-review` には `--caller-depth` を付け、`impact` が返れば `callers` を spawn しない
+  (`--no-impact` では付けない)。
 - `--analysis <file>`: Revisor など、既に `PrDiffReview` JSON を持つ呼び出し元が渡す。
   `callers` / `domains program` は `--analyze` と同様に Augur が補完する
   (`--no-impact` で補完を止め、影響範囲 = 変更 anchor のみ)。
