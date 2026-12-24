@@ -18,8 +18,15 @@ export function outputTail(output: BusOutput): string {
   return `${output.stdout}${output.stderr}`.slice(-4000);
 }
 
+/** Why Augur stopped the runner itself, if it did. */
+export function stopReason(output: BusOutput): string | undefined {
+  if (output.timedOut) return 'runner timed out';
+  return output.outputLimit === true ? 'runner output exceeded 64 MiB' : undefined;
+}
+
 export function exitCodeResults(invocation: Invocation, output: BusOutput): RunResult[] {
-  const status: RunResult['status'] = output.timedOut || output.exitCode === null
+  const stopped = stopReason(output);
+  const status: RunResult['status'] = stopped !== undefined || output.exitCode === null
     ? 'error'
     : output.exitCode === 0 ? 'passed' : 'failed';
   const tail = outputTail(output);
@@ -27,12 +34,11 @@ export function exitCodeResults(invocation: Invocation, output: BusOutput): RunR
     testId: test.id,
     status,
     durationMs: 0,
-    ...(status === 'passed' ? {} : { failureMessage: failureMessage(output), outputTail: tail }),
+    ...(status === 'passed' ? {} : { failureMessage: stopped ?? failureMessage(output), outputTail: tail }),
   }));
 }
 
 function failureMessage(output: BusOutput): string {
-  if (output.timedOut) return 'runner timed out';
   if (output.exitCode === null) return (output.stderr || 'runner failed to start').slice(0, 2000);
   return (output.stderr || output.stdout || `runner exited ${output.exitCode}`).slice(-2000);
 }

@@ -21,6 +21,8 @@ struct BusOutput {
     std::optional<int> exit_code;
     std::string out, err;
     bool timed_out = false;
+    // 標準出力が上限 (64 MiB) を超えたので止めた
+    bool output_limit = false;
 };
 
 struct BusInput {
@@ -30,8 +32,8 @@ struct BusInput {
     double timeout_ms = 0;
 };
 
-// 時間切れでは孫まで止める
-Expected<BusOutput> run_on_bus(const BusConfig& bus, const BusInput& input);
+// 時間切れと出力の超過では孫まで止める。起動できなかったことも結果に入れて返す
+BusOutput run_on_bus(const BusConfig& bus, const BusInput& input);
 
 // 子に渡す環境変数。決まった名前と allow にあるものだけ。AUGUR_ で始まるものは必ず落とす
 lapilli::process::EnvList allowed_environment(const std::vector<std::string>& allow,

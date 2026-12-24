@@ -21,13 +21,19 @@ export interface GitResult {
   readonly stderr: string;
 }
 
+const GIT_TIMEOUT_MS = 60_000;
+
 export function runGit(args: readonly string[], cwd: string): GitResult {
   const result = spawnSync('git', [...args], {
     cwd,
     encoding: 'utf8',
     windowsHide: true,
     shell: false,
+    timeout: GIT_TIMEOUT_MS,
   });
+  if ((result.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT') {
+    return { ok: false, stdout: '', stderr: `git did not finish within ${GIT_TIMEOUT_MS / 1000} seconds` };
+  }
   return {
     ok: result.status === 0,
     stdout: result.stdout ?? '',

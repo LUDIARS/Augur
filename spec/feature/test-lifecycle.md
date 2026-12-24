@@ -62,7 +62,7 @@ updated: 2026-12-23
 interface Bus {
   name: string;
   exec(input: { cwd: string; argv: string[]; env: Record<string, string>; timeoutMs: number }):
-    Promise<{ exitCode: number | null; stdout: string; stderr: string; timedOut: boolean }>;
+    Promise<{ exitCode: number | null; stdout: string; stderr: string; timedOut: boolean; outputLimit?: boolean }>;
 }
 ```
 
@@ -70,6 +70,8 @@ interface Bus {
   都合で `sh -lc "{cmd}"` のような要素を持ちうるが、`{cmd}` の組み立ては Augur が
   POSIX quote する (runner argv に含まれる空白・引用符を壊さない)。
 - `timeoutMs` 超過で子プロセスツリーを kill し `timedOut: true`。結果は `error`。
+- 標準出力が 64 MiB を超えたら同じように kill し `outputLimit: true`。結果は `error`。標準エラーは終わりの 1 MiB を残す。
+- 起動できない runner は例外にせず `exitCode: null` で返す。その試験は `error` になり、ほかの runner は続ける。
 - 環境変数は allow-list (`env` 配列) だけ通す。`AUGUR_*` は常に落とす (再帰防止)。
 
 ### 3.2 ランナー (SPEC-TEST-LIFECYCLE-VITEST-RUNNER)

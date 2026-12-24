@@ -20,6 +20,7 @@ namespace {
 
 // Node の spawnSync の既定。標準出力と標準エラーを合わせてこれを超えると、git は失敗とみなされる
 constexpr std::size_t max_output = 1024 * 1024;
+constexpr std::chrono::seconds git_timeout{60};
 
 // テストの道具は、よくある名前の依存から見当をつける。--project で言い直せる
 constexpr std::array<std::pair<const char*, const char*>, 5> runners{{
@@ -37,10 +38,14 @@ GitResult run_git(const std::vector<std::string>& args, const std::string& cwd) 
     spec.argv = {"git"};
     spec.argv.insert(spec.argv.end(), args.begin(), args.end());
     spec.cwd = to_path(cwd);
-    spec.timeout = std::chrono::milliseconds::zero();
+    spec.timeout = git_timeout;
     spec.max_stdout = spec.max_stderr = max_output;
     const lapilli::process::Result result = lapilli::process::run(spec);
     if (result.spawn_error) return {false, {}, "spawnSync git " + result.spawn_error->errno_name};
+    if (result.timed_out)
+        return {false,
+                {},
+                "git did not finish within " + std::to_string(git_timeout.count()) + " seconds"};
     return {result.ok() && result.out.size() + result.err.size() <= max_output,
             lapilli::text::sanitize_utf8(result.out), lapilli::text::sanitize_utf8(result.err)};
 }

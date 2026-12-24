@@ -164,7 +164,8 @@ std::map<std::string, std::vector<std::string>> reported_callers(const Json& rev
 
 Anatomia Anatomia::locate(const std::string& home) {
     const std::string configured = environment("AUGUR_ANATOMIA_DIR");
-    return {configured.empty() ? resolve_path(home, "../Anatomia") : resolve_path(configured)};
+    return {.directory =
+                configured.empty() ? resolve_path(home, "../Anatomia") : resolve_path(configured)};
 }
 
 Expected<Json> Anatomia::run(const std::vector<std::string>& arguments) const {
@@ -173,13 +174,15 @@ Expected<Json> Anatomia::run(const std::vector<std::string>& arguments) const {
     lapilli::process::Spec spec;
     spec.argv = {"node", cli};
     spec.argv.insert(spec.argv.end(), arguments.begin(), arguments.end());
-    // 時間は切らない。大きなリポの解析は数分かかり、長さの上限は呼び出し側 (Revisor など) が持つ
-    spec.timeout = std::chrono::milliseconds(0);
+    spec.timeout = timeout;
     spec.max_stdout = 512U << 20U;
     spec.stderr_tail_only = true;
     const auto result = lapilli::process::run(spec);
     if (result.spawn_error)
         return Unexpected(failed("Anatomia failed to start: " + result.spawn_error->message));
+    if (result.timed_out)
+        return Unexpected(
+            failed("Anatomia timed out after " + std::to_string(timeout.count()) + "ms"));
     if (result.output_overflow) return Unexpected(failed("Anatomia output is too large"));
     if (result.exit_code != 0) {
         const std::string code =

@@ -79,6 +79,13 @@ LAPILLI_TEST("PR の影響は、分析に入っていれば 1 回の起動で決
                      std::string("Anatomia exited 4: 起動しすぎ"));
 }
 
+LAPILLI_TEST("終わらない Anatomia は、上限で止める") {
+    Stand stand("setTimeout(() => {}, 60000);");
+    stand.anatomia.timeout = std::chrono::milliseconds(300);
+    LAPILLI_CHECK_EQ(stand.anatomia.pr_review(".").error().message,
+                     std::string("Anatomia timed out after 300ms"));
+}
+
 LAPILLI_TEST("失敗の理由を伝える") {
     const Stand broken("process.stderr.write('壊れた'); process.exit(3);"),
         text("process.stdout.write('not json');"), shape("process.stdout.write('{}');");
@@ -89,6 +96,6 @@ LAPILLI_TEST("失敗の理由を伝える") {
                                  "json\" is not valid JSON"));
     LAPILLI_CHECK_EQ(shape.anatomia.domains_program(".").error().message,
                      std::string("modules: Required"));
-    LAPILLI_CHECK_EQ(augur::Anatomia{"/nowhere"}.pr_review(".").error().message,
+    LAPILLI_CHECK_EQ(augur::Anatomia{.directory = "/nowhere"}.pr_review(".").error().message,
                      "Anatomia CLI not found: " + augur::resolve_path("/nowhere/bin/anatomia.mjs"));
 }

@@ -1,7 +1,9 @@
-import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { runChild } from '../../bus/child.ts';
+
+const GIT_TIMEOUT_MS = 60_000;
 
 export class WorktreeError extends Error {
   readonly exitCode = 2;
@@ -33,23 +35,17 @@ export async function withDetachedWorktree<T>(
       }
     } else {
       rmSync(directory, { recursive: true, force: true });
+      // A git stopped halfway leaves its note of the worktree behind.
+      await git(repository, ['worktree', 'prune']).catch(() => {});
     }
   }
 }
 
 async function git(repoPath: string, args: readonly string[]): Promise<void> {
-  await new Promise<void>((resolveDone, reject) => {
-    const child = spawn('git', ['-C', repoPath, ...args], { shell: false, windowsHide: true });
-    let stderr = '';
-    child.stderr.on('data', (chunk: Buffer | string) => { stderr += chunk.toString(); });
-    child.once('error', (error) => reject(new WorktreeError(`git failed to start: ${messageOf(error)}`)));
-    child.once('close', (code) => {
-      if (code === 0) resolveDone();
-      else reject(new WorktreeError(`git ${args.join(' ')} exited ${code ?? 'by signal'}: ${stderr.slice(-2000)}`));
-    });
-  });
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  const result = await runChild({ command: 'git', args: ['-C', repoPath, ...args], timeoutMs: GIT_TIMEOUT_MS, maxStdout: 1024 * 1024 });
+  if (result.startError !== undefined) throw new WorktreeError(`git failed to start: ${result.startError.message}`);
+  if (result.timedOut) throw new WorktreeError(`git ${args.join(' ')} did not finish within ${GIT_TIMEOUT_MS / 1000} seconds`);
+  if (result.exitCode !== 0) {
+    throw new WorktreeError(`git ${args.join(' ')} exited ${result.exitCode ?? 'by signal'}: ${result.stderr.slice(-2000)}`);
+  }
 }

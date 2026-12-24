@@ -22,6 +22,8 @@ using RunResult = zod::Json; // run_record_schema() の results の 1 件
 std::vector<RunnerCall> build_calls(const std::string& runner, const TestRecords& tests,
                                     const RunnerConfig& config);
 // tests と同じ順
+// Augur が runner を止めた理由。止めていなければ空
+std::optional<std::string> stop_reason(const BusOutput& output);
 std::vector<RunResult> read_results(const RunnerCall& call, const BusOutput& output);
 
 } // namespace augur
