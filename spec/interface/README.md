@@ -70,7 +70,7 @@ Augur の外から呼ばれる口の全部を載せる。書き方は AIFormat �
 
 | 名前 | 口 | 答え方 | `waitMs` / `timeoutMs` | 副作用 | 使う相手 |
 |---|---|---|---|---|---|
-| [`health.read`](./http-api.md#health-check) | `GET /v1/health` | 単発 | 1000 / - | なし | `excubitor` |
+| [`health.read`](./http-api.md#health-check) | `GET /api/health` (前の形の `GET /v1/health` も残す) | 単発 | 1000 / - | なし | `excubitor` |
 | [`plan.create`](./http-api.md#create-plan) | `POST /v1/plans` | 単発 | 1000 / - | なし | 見つからない |
 | [`test.list`](./tests-api.md#2-http-augur-serve) | `GET /v1/tests` | 単発 | 1000 / - | なし | 見つからない |
 | [`test.catalog.read`](./tests-api.md#2-http-augur-serve) | `GET /v1/tests/catalog` | 単発 | 1000 / - | なし | 見つからない |

@@ -21,7 +21,7 @@ bin/
                     # resolves dist/cli/main.js, else re-execs with --experimental-strip-types
 src/
   server.ts         # kept (Phase 6 withdrawn): config load, pino logger, loopback serve — reached as `augur serve`
-  app.ts            # Hono app assembly (/v1/plans, /v1/health, /v1/tests/*)
+  app.ts            # Hono app assembly (/v1/plans, /api/health, /v1/health, /v1/tests/*)
   config/           # augur.config.json loader (port, buses, repositories, runCache, authoring, dataDir)
                     #   + local-repositories.ts: 対象リポを <dataDir>/repositories.json (git 管理外、
                     #     AUGUR_REPOSITORIES_FILE で変更可) から足す。対象の名前をリポに書かずに使うため。

@@ -3,7 +3,7 @@
 > **Opt-in transport.** The CLI is the canonical surface; see [CLI](./cli.md). `augur serve` starts this
 > loopback HTTP shell only when someone asks for it. The plan to remove it (step A3 of
 > [Daemon-less CLI](../plan/daemonless-cli.md)) was withdrawn on 2026-08-23
-> ([Test Management](../plan/test-management.md)). `/v1/plans` and `/v1/health` are described here,
+> ([Test Management](../plan/test-management.md)). `/v1/plans` and `/api/health` are described here,
 > `/v1/tests` in [Tests API](./tests-api.md), and the full list is in [README](./README.md).
 > The only caller this document used to name, Anatomia, now runs `augur plan --request - --json`.
 
@@ -195,16 +195,22 @@ Returns `204` with no body on success, `404` with the envelope above when unknow
 ## Health Check
 
 ```http
-GET /v1/health
+GET /api/health
 ```
 
 Response:
 
 ```json
 {
-  "status": "ok"
+  "ok": true,
+  "service": "augur",
+  "version": "0.1.0"
 }
 ```
+
+`version` is the version Excubitor started the process with (`EXCUBITOR_SERVICE_VERSION`), or `"unknown"` when something else started it.
+
+`GET /v1/health` still answers `{ "status": "ok" }` for callers of the older form.
 
 ## Error Responses
 
