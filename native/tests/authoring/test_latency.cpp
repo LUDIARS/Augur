@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 // 応答時間の測定と、その材料 (test/unit/latency/*、test/cli/tests-latency.test.ts)
 #include "authoring/elegantia.hpp"
 #include "authoring/guardrails.hpp"

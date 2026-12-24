@@ -1,3 +1,4 @@
+// Domain: contract-observation
 #pragma once
 // リポ 1 つへの差し込み (src/inject/{project,contract-project,contract-markers}.ts)
 #include "contracts/aggregate.hpp"

@@ -1,3 +1,4 @@
+// Domain: test-planning-engine
 #pragma once
 // 依頼を読みやすい形にそろえたもの。規則はこれだけを見て、元の依頼は見ない
 // (spec/feature/planning-engine.md)。

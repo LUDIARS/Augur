@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // 受け入れた実行を、Revisor の PR に外部の検証として届ける (src/tests/flag.ts、
 // spec/interface/revisor-verification.md)。

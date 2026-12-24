@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // schema を通った台帳・実行記録の項目を読む小さな関数 (ledger の中だけで使う)
 #include "support/zod.hpp"

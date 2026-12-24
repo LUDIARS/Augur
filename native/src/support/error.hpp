@@ -1,3 +1,4 @@
+// Domain: native-foundation
 #pragma once
 // 失敗の値。どの層も Expected<T> を返し、文面と終了コードへの変換は app/ の 1 か所だけで行う
 // (AIFormat §C5.1)。

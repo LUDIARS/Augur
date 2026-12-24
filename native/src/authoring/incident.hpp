@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // 障害の記録から、再現テストを書く場所を決める (src/tests/plan/incident.ts)。受けるのは 3 通り:
 // run:<実行番号>、前書きのある Markdown (Praeforma の障害記録)、Vestigium の JSONL。

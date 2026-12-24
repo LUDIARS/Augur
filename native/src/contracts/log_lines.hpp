@@ -1,3 +1,4 @@
+// Domain: contract-observation
 #pragma once
 // weaver のログを 1 行ずつ流す (src/contracts/log-lines.ts)。全部を持たないので、大きなログでも
 // 使う量は 1 行ぶんで済む。

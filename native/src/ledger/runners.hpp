@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // 台帳の runner ごとの、起動の引数の作り方と出力の読み方 (src/tests/runners)。
 #include "config/tests_config.hpp"

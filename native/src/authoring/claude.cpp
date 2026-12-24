@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #include "authoring/claude.hpp"
 
 #include "authoring/patterns.hpp"

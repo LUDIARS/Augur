@@ -1,3 +1,4 @@
+// Domain: target-catalog
 // 目録が Node 版 (data/catalog.json) と同じで、仕様書と入力の形に合っているか。
 #include "planning/catalog.hpp"
 #include "planning/schema.hpp"

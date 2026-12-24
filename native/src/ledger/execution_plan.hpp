@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // tests exec-plan: 束を、Revisor が起動する実行計画にする (src/tests/execution/plan.ts と
 // predictability.ts)。何をどの順で動かすかを決めるだけで、ここでは何も起動しない。

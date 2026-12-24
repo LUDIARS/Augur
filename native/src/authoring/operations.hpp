@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // CLI と MCP が呼ぶ、計画・登録・作成の処理 (src/operations/tests.ts)。
 #include "authoring/author.hpp"

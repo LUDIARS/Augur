@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #include "ledger/report.hpp"
 
 #include "contracts/summary.hpp"

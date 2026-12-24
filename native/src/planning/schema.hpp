@@ -1,3 +1,4 @@
+// Domain: test-planning-engine
 #pragma once
 // 計画の入力の形 (spec/data/core-schema.md)。
 #include "support/zod.hpp"

@@ -1,3 +1,4 @@
+// Domain: service-runtime
 #pragma once
 // 引数の読み方 (src/cli/args.ts)。旗を集めるだけで、意味は各コマンドが決める。
 #include "support/error.hpp"

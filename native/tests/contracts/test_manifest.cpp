@@ -1,3 +1,4 @@
+// Domain: contract-observation
 #include "contracts/manifest.hpp"
 #include "contracts/paths.hpp"
 #include "contracts/project.hpp"

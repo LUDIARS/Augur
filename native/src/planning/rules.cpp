@@ -1,3 +1,4 @@
+// Domain: test-planning-engine
 // 目的の種類ごとの規則 (spec/feature/{purpose-driven-test-plan,purpose-driven-fix-policy}.md)。
 #include "planning/suggestions.hpp"
 

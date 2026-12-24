@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #include "authoring/service_catalog.hpp"
 
 #include "authoring/patterns.hpp"

@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #include "ledger/registry.hpp"
 
 #include "config/tests_config.hpp"

@@ -1,3 +1,4 @@
+// Domain: target-catalog
 // 体験の目標: どの製品にも当てはまるもの。spec/data/experience-goal-catalog.md の写し
 // (src/catalog/common.ts と同じ中身)
 #include "planning/catalog.hpp"

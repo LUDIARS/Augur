@@ -1,3 +1,4 @@
+// Domain: contract-observation
 #pragma once
 // augur.contracts.json の形 (src/contracts/manifest.ts)。どの関数に契約があり、条件がどこにあるか
 #include "support/error.hpp"

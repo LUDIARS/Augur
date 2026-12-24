@@ -1,3 +1,4 @@
+// Domain: contract-observation
 #include "contracts/inject_manifest.hpp"
 
 #include "support/files.hpp"

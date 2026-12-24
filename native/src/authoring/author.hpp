@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // 計画からテストを作る (src/tests/author/author.ts)。session は依頼文を返すだけ。claude-cli は
 // 1 件ずつ書かせて登録し、動かして、通ったものだけを active にする。

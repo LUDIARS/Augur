@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #include "mcp/server.hpp"
 
 #include "support/js_parse.hpp"

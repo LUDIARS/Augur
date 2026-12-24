@@ -1,3 +1,4 @@
+// Domain: contract-observation
 #include "contracts/operations.hpp"
 
 #include "config/augur_config.hpp"

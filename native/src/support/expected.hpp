@@ -1,3 +1,4 @@
+// Domain: native-foundation
 // Minimal Expected for the native port (AIFormat RULE_CODE_CPP C5.1), from Anatomia native: a
 // subset of the C++23 std::expected API. clang 18 with libstdc++ 13 has no std::expected, so this
 // stays until C1.7 allows it. Nothing outside that subset may be added here.

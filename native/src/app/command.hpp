@@ -1,3 +1,4 @@
+// Domain: service-runtime
 #pragma once
 // コマンドの表。各部 (planning・ledger・authoring・contracts・mcp) は自分の表を 1 つ返し、app/
 // がつなぐ。 まだ表に無いコマンドは Node 版へ渡る (app/handover)。

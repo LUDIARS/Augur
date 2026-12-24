@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // Elegantia の一覧 (GET /api/antipatterns) を読む (src/tests/latency/elegantia.ts)。
 // 読めなかったことも結果として返し、計画に残す。

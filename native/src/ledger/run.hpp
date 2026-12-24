@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // テストを束ねて実行し、記録を作る (src/tests/run.ts)。tests run と、author の前後の実行が使う。
 #include "config/augur_config.hpp"

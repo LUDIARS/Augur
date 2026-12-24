@@ -1,3 +1,4 @@
+// Domain: test-planning-engine
 // 計画の中身。test/golden と test/unit/{acceptance,anatomia-domains,media}.test.ts から。
 #include "planning/operations.hpp"
 #include "support/files.hpp"

@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // Augur (計画と解釈) と Revisor (起動) の間の契約: 実行計画・ノードの結果・ホストの方針・誤りの符号
 // (src/tests/execution/types.ts と canonical.ts)。正は spec/interface/execution-plan.md

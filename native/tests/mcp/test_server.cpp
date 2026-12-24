@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 // 1 行ずつのやり取りの、突き合わせでは順が決められない所: 並行、取り消し、形の合わない行。
 #include "mcp/server.hpp"
 

@@ -1,3 +1,4 @@
+// Domain: contract-observation
 #pragma once
 // 宣言と実物の食い違い (src/contracts/lint.ts)。番号の重なりは、宣言を読む時に断っている
 #include "contracts/manifest.hpp"

@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // business ドメインごとの上限 (src/tests/plan/quota.ts)。優先度の高い順に席を取り、
 // 足りなければ probation の古いものと入れ替える。

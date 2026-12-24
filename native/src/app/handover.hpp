@@ -1,3 +1,4 @@
+// Domain: service-runtime
 #pragma once
 // まだ C++ に無いコマンドを Node 版 (bin/augur-node.mjs)
 // にそのまま渡す。標準入出力も終了コードも、そのまま引き継ぐ。

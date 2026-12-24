@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // 台帳の試験で使う、正しい 1 件 (test/tests/fixtures.ts)
 #include "ledger/registry.hpp"

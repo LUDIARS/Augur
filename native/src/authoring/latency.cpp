@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #include "authoring/latency.hpp"
 
 #include "authoring/patterns.hpp"

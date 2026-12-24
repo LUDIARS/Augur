@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // 長く落ちていないテストを、active → probation → retired と退かせる (src/tests/retirement.ts)。
 #include "config/tests_config.hpp"

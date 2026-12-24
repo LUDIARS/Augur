@@ -6,6 +6,9 @@
   "membership": [
     {
       "pathPattern": "(^|/)src/catalog/(?:.*/)?[^/]+$"
+    },
+    {
+      "pathPattern": "(^|/)native/(?:src|tests)/planning/(?:test_)?catalog[^/]*$"
     }
   ]
 }

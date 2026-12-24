@@ -1,3 +1,4 @@
+// Domain: native-foundation
 #include "support/collate.hpp"
 
 #include <algorithm>

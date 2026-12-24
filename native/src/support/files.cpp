@@ -1,3 +1,4 @@
+// Domain: native-foundation
 #include "support/files.hpp"
 
 #include <cerrno>

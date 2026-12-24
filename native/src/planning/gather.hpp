@@ -1,3 +1,4 @@
+// Domain: test-planning-engine
 #pragma once
 // 作業フォルダから計画の材料を集める。外へ呼ぶのは git だけ。集められないものは、警告を出して
 // 無いまま続ける (spec/interface/cli.md)。

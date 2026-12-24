@@ -1,3 +1,4 @@
+// Domain: contract-observation
 // 観測を読む所と集計
 // (test/contracts/{events,aggregate,acceptance,log-lines,collect-streaming}.test.ts)
 #include "contracts/aggregate.hpp"

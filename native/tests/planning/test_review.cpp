@@ -1,3 +1,4 @@
+// Domain: test-planning-engine
 // Revisor との約束 (test/cli/reviewPlan.test.ts から)。必ず行う段には何も言わない。
 #include "planning/operations.hpp"
 #include "support/js_parse.hpp"

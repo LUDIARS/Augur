@@ -1,3 +1,4 @@
+// Domain: service-runtime
 #pragma once
 // Augur 自身の設定: augur.config.json、<データ>/repositories.json、環境変数
 // (spec/data/persistence.md)。

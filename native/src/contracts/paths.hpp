@@ -1,3 +1,4 @@
+// Domain: contract-observation
 #pragma once
 // 契約の宣言に書くパス (src/contracts/paths.ts)。リポからの相対で、区切りは / に揃える。
 #include <string>

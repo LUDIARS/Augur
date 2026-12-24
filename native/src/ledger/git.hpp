@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // git を起動せずに .git を読む (src/tests/git.ts)。worktree と packed-refs にも対応する。
 #include "support/error.hpp"

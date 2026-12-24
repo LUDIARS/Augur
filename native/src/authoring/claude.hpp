@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // claude -p に 1 件ずつテストを書かせ、返事を確かめる (src/tests/author/claude-cli.ts)。
 #include "support/error.hpp"

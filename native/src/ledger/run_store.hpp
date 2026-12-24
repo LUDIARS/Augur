@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // 実行記録 <データ>/runs.sqlite。表・PRAGMA・残す件数は Node 版と同じで、両方の版が同時に開ける。
 #include "config/augur_config.hpp"

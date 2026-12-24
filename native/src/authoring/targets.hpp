@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // 分析 (Anatomia の pr-review) から、テストを書く相手を選ぶ
 // (src/tests/plan/targets.ts、priority.ts)。

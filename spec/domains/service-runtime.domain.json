@@ -17,10 +17,16 @@
       "pathPattern": "(^|/)bin/[^/]+$"
     },
     {
-      "pathPattern": "(^|/)test/(?!tests/)(?:.*/)?[^/]+$"
+      "pathPattern": "(^|/)test/(?!(?:tests|contracts)/)(?:.*/)?[^/]+$"
     },
     {
       "pathPattern": "(^|/)scripts/(?:.*/)?[^/]+$"
+    },
+    {
+      "pathPattern": "(^|/)native/src/app/(?:.*/)?[^/]+$"
+    },
+    {
+      "pathPattern": "(^|/)native/tests/(?:app|config)/(?:.*/)?[^/]+$"
     }
   ]
 }

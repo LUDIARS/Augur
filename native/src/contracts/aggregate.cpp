@@ -1,3 +1,4 @@
+// Domain: contract-observation
 #include "contracts/aggregate.hpp"
 
 #include <algorithm>

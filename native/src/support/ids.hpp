@@ -1,3 +1,4 @@
+// Domain: native-foundation
 #pragma once
 // 番号の作り方。台帳・差し込みの印・実行記録に残るので、Node 版と 1 文字も違えない。
 #include <chrono>

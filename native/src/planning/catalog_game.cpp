@@ -1,3 +1,4 @@
+// Domain: target-catalog
 // 体験の目標: ゲーム (通信対戦を含む)。spec/data/experience-goal-catalog.md の写し
 // (src/catalog/game.ts と同じ中身)
 #include "planning/catalog.hpp"

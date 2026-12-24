@@ -1,3 +1,4 @@
+// Domain: test-planning-engine
 #pragma once
 // 体験の目標を、測れる上限に直す (spec/feature/experience-driven-constraints.md)。
 #include "planning/facts.hpp"

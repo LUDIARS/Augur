@@ -1,3 +1,4 @@
+// Domain: native-foundation
 #pragma once
 // String#localeCompare (引数なし) の写し。ASCII だけの組は Node (ICU の root 照合) と同じ順になる
 // (tests/support/test_collate.cpp の正解は Node で作った)。ASCII 以外の文字は、どの英字よりも後ろへ

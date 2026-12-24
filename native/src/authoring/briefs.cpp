@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #include "authoring/briefs.hpp"
 
 #include "authoring/patterns.hpp"

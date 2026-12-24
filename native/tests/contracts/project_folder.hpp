@@ -1,3 +1,4 @@
+// Domain: contract-observation
 #pragma once
 // 使い捨てのリポ。終わったら消える
 #include "support/files.hpp"

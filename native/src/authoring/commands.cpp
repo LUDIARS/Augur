@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #include "app/command.hpp"
 #include "authoring/latency.hpp"
 #include "authoring/operations.hpp"

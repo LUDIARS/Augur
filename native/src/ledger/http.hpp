@@ -1,3 +1,4 @@
+// Domain: test-lifecycle
 #pragma once
 // Revisor と Praeforma を呼ぶ fetch。失敗の文は Node の fetch と同じにする。
 #include "support/error.hpp"
