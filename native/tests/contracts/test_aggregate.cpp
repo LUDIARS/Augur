@@ -7,11 +7,15 @@
 #include "contracts/summary.hpp"
 #include "project_folder.hpp"
 #include "support/files.hpp"
+#include "support/ids.hpp"
 
 #include "lapilli/json.hpp"
 #include "lapilli/test/check.hpp"
 #include "lapilli/text.hpp"
 
+#include <chrono>
+#include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -174,6 +178,27 @@ LAPILLI_TEST("1 行の上限は UTF-16 で数え、超えたら報告ごと断�
                          "contract log line exceeds 8388608 UTF-16 code units: " +
                              augur::resolve_path(folder.path, "long.jsonl"));
     }
+}
+
+LAPILLI_TEST("範囲より前に書き終えたファイルは開かない") {
+    const ProjectFolder folder;
+    folder.write("new.jsonl", "new\n");
+    folder.write("old.jsonl", "old\n");
+    const auto path = augur::to_path(augur::resolve_path(folder.path, "old.jsonl"));
+    std::filesystem::last_write_time(
+        path, std::filesystem::file_time_type::clock::now() - std::chrono::hours(2));
+    const auto read = [&](std::optional<std::chrono::seconds> before) {
+        std::string out;
+        const auto since =
+            before ? std::optional(augur::to_iso(augur::now() - *before)) : std::nullopt;
+        LAPILLI_CHECK(static_cast<bool>(contracts::for_each_log_line(
+            folder.path, [&](std::string_view line) { out += line; }, since)));
+        return out;
+    };
+    LAPILLI_CHECK_EQ(read(std::nullopt), std::string("newold"));
+    LAPILLI_CHECK_EQ(read(std::chrono::minutes(60)), std::string("new"));
+    // 時計のずれのぶん、1 分までは読む
+    LAPILLI_CHECK_EQ(read(std::chrono::hours(2) - std::chrono::seconds(30)), std::string("newold"));
 }
 
 LAPILLI_TEST("テストの報告に載せるまとめ。契約の無いリポと読めないリポは空") {

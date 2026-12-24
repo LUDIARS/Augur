@@ -33,9 +33,14 @@ Expected<ContractCollection> collect_contract_summary(const std::string& project
     const std::string logs = resolve_logs_dir(project_dir, logs_dir);
     AUGUR_TRY(ActiveMarkers markers, active_contract_markers(project_dir));
     ContractAccumulator accumulator(manifest, std::move(markers), window);
-    AUGUR_TRY([[maybe_unused]] const Done read, for_each_log_line(logs, [&](std::string_view line) {
-                  if (const auto event = normalize_contract_event(line)) accumulator.add(*event);
-              }));
+    AUGUR_TRY([[maybe_unused]] const Done read,
+              for_each_log_line(
+                  logs,
+                  [&](std::string_view line) {
+                      if (const auto event = normalize_contract_event(line))
+                          accumulator.add(*event);
+                  },
+                  window.since));
     return ContractCollection{logs, accumulator.finish()};
 }
 

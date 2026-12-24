@@ -1,10 +1,11 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { runContractsCommand } from '../../src/cli/contracts.ts';
 import { main, type CliIo } from '../../src/cli/main.ts';
 import { UsageError } from '../../src/cli/args.ts';
+import { MAX_LOG_LINE_LENGTH } from '../../src/contracts/log-lines.ts';
 import { loadContractTargets } from '../../src/inject/contract-project.ts';
 import { runOnProject } from '../../src/inject/project.ts';
 
@@ -104,6 +105,31 @@ describe('augur contracts report', () => {
     expect(result.exit).toBe(0);
     expect(parsed.contracts[0]).toMatchObject({ state: 'covered', calls: 1 });
     expect(parsed.diagnostics.foreign).toBe(1);
+  });
+
+  it('fails when the log directory does not exist, instead of calling every contract uncovered', async () => {
+    const dir = await makeProject();
+    rmSync(join(dir, 'logs'), { recursive: true });
+    await expect(report(dir, ['--all'])).rejects.toThrow(`contract log directory not found: ${join(dir, 'logs')}`);
+    writeFileSync(join(dir, 'logs'), '');
+    await expect(report(dir, ['--all'])).rejects.toThrow('contract log directory not found');
+  });
+
+  it('does not open a log last written before the window', async () => {
+    const dir = await makeProject();
+    const marker = await markerIdOf(dir);
+    const since = '2026-09-05T00:00:00.000Z';
+    writeLog(dir, [{ msg: 'contract observed', ctx: { contract: 'C-1', id: marker, phase: 'ok', observed_at: '2026-09-05T00:00:02.000Z' } }]);
+    // One unreadable line would fail the report if this file were opened.
+    const old = join(dir, 'logs', 'old.jsonl');
+    writeFileSync(old, 'x'.repeat(MAX_LOG_LINE_LENGTH + 1));
+    const write = (iso: string): void => utimesSync(old, new Date(iso), new Date(iso));
+
+    write('2026-09-04T23:58:59.000Z');
+    expect(JSON.parse((await report(dir, ['--since', since, '--json'])).stdout)).toMatchObject({ totals: { covered: 1 }, diagnostics: { events: 1 } });
+    await expect(report(dir, ['--all'])).rejects.toThrow('contract log line exceeds');
+    write('2026-09-04T23:59:30.000Z');
+    await expect(report(dir, ['--since', since])).rejects.toThrow('contract log line exceeds');
   });
 
   it('reads only the active log: rotated archives and contracts outside the ledger are not evidence', async () => {

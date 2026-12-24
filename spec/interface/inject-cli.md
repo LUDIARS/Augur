@@ -80,12 +80,15 @@ Only events whose `ctx.id` matches the marker `check` resolves from the *current
 source are counted, so another repository's same-named contract — or a marker a
 later edit replaced — is never read as evidence. `--logs` defaults to the runtime's
 own resolution: `VESTIGIUM_LOGS_DIR`, then `<project>/logs`; every `*.jsonl` in that
-directory is read in filename order.
+directory is read in filename order. When that directory does not exist the command
+exits 1 instead of reporting every contract as never called.
 
 Exactly one of `--since <iso>` / `--all` is required: without a lower bound a
 violation from a previous delegation would decide this one. Events with no readable
 timestamp are counted in `diagnostics.undated` and reported as a warning on stderr,
-but a bounded window excludes them from the aggregation.
+but a bounded window excludes them from the aggregation. With `--since`, a file last
+written more than a minute before that instant is not opened, so `diagnostics` counts
+only the files that were read.
 
 `--acceptance` emits Concordia's `acceptance_report` shape,
 `[{ criterion, met, note }]`, with `criterion` reproduced byte-for-byte from the

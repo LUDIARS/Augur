@@ -3,19 +3,32 @@ import { join } from 'node:path';
 
 const READ_CHUNK_BYTES = 64 * 1024;
 export const MAX_LOG_LINE_LENGTH = 8 * 1024 * 1024;
+/** A file's modification time may lag the clock that stamped its last line. */
+const WRITE_TIME_SLACK_MS = 60_000;
+
+export function isLogsDirectory(logsDir: string): boolean {
+  return existsSync(logsDir) && statSync(logsDir).isDirectory();
+}
 
 /**
  * Sorted files preserve deterministic input-order ties. Missing logs mean no
  * evidence, but a read failure must reject the report rather than hide evidence.
+ * A file last written before `since` cannot hold a line of that window, so it is
+ * not opened: yesterday's logs must not decide how long today's report takes.
  * @implements SPEC-CONTRACT-LOG-STREAMING
  */
-export async function* readWeaverLogLines(logsDir: string): AsyncGenerator<string> {
-  if (!existsSync(logsDir) || !statSync(logsDir).isDirectory()) return;
+export async function* readWeaverLogLines(logsDir: string, since?: string): AsyncGenerator<string> {
+  if (!isLogsDirectory(logsDir)) return;
+  const oldest = since === undefined ? undefined : Date.parse(since) - WRITE_TIME_SLACK_MS;
   const files = readdirSync(logsDir, { withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name.endsWith('.jsonl'))
     .map((entry) => entry.name)
     .sort();
-  for (const name of files) yield* readLogFileLines(join(logsDir, name));
+  for (const name of files) {
+    const path = join(logsDir, name);
+    if (oldest !== undefined && statSync(path).mtimeMs < oldest) continue;
+    yield* readLogFileLines(path);
+  }
 }
 
 /** @implements SPEC-CONTRACT-LOG-STREAMING */

@@ -5,11 +5,14 @@
 #include "contracts/paths.hpp"
 #include "contracts/report.hpp"
 #include "contracts/summary.hpp"
+#include "support/files.hpp"
 #include "support/js_text.hpp"
 
 #include "lapilli/json.hpp"
 
 #include <array>
+#include <filesystem>
+#include <system_error>
 
 namespace augur {
 
@@ -90,8 +93,13 @@ Expected<int> report(const Invocation& invocation, const Io& io) {
         return Unexpected(
             usage("--acceptance produces JSON; --markdown cannot be combined with it"));
 
+    // フォルダが無いまま数えると、全部が「呼ばれていない」になる。違うのは記録の場所だけなのに
+    const std::string logs = contracts::resolve_logs_dir(project, args.value("--logs"));
+    std::error_code ignored;
+    if (!std::filesystem::is_directory(to_path(logs), ignored))
+        return Unexpected(usage("contract log directory not found: " + logs));
     AUGUR_TRY(const contracts::ContractCollection collected,
-              contracts::collect_contract_summary(project, args.value("--logs"), window));
+              contracts::collect_contract_summary(project, logs, window));
     const Json& summary = collected.summary;
     if (const auto undated = summary.at("diagnostics").at("undated").get<std::size_t>();
         undated > 0)

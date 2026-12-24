@@ -9,6 +9,7 @@ import { ContractAcceptanceError, toAcceptanceReport } from '../contracts/accept
 import type { ContractWindow } from '../contracts/aggregate.ts';
 import { collectContractSummary } from '../contracts/collect.ts';
 import { normalizeContractTimestamp } from '../contracts/events.ts';
+import { isLogsDirectory } from '../contracts/log-lines.ts';
 import { lintContracts, type ContractLintFinding } from '../contracts/lint.ts';
 import { normalizeRepoPath } from '../contracts/paths.ts';
 import {
@@ -16,6 +17,7 @@ import {
   loadContractsManifest,
   predicateStateOf,
   readSourceIfPresent,
+  resolveLogsDir,
 } from '../contracts/project.ts';
 import { formatContractsMarkdown, formatContractsText } from '../contracts/report-format.ts';
 import { flagValue, hasFlag, parseArgv, rejectUnknownFlags, UsageError, type ParsedArgs } from './args.ts';
@@ -61,9 +63,14 @@ async function runReport(args: ParsedArgs, io: CliIo): Promise<number> {
   if (json && markdown) throw new UsageError('--json and --markdown are mutually exclusive');
   if (acceptance && markdown) throw new UsageError('--acceptance produces JSON; --markdown cannot be combined with it');
 
+  // Without the directory every contract would read as "not called", which says
+  // something about the code when only the place of the logs is wrong.
+  const logsDir = resolveLogsDir(projectDir, flagValue(args, '--logs'));
+  if (!isLogsDirectory(logsDir)) throw new UsageError(`contract log directory not found: ${logsDir}`);
+
   const collected = await collectContractSummary(projectDir, {
     markers: activeContractMarkers,
-    logsDir: flagValue(args, '--logs'),
+    logsDir,
     window,
   });
   // requireManifest already proved the file is there, so a null here cannot happen.

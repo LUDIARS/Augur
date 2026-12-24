@@ -1,4 +1,4 @@
-import { rmSync, symlinkSync } from "node:fs";
+import { rmSync, symlinkSync, utimesSync } from "node:fs";
 
 export const ported = true; // every case below matches in the C++ edition; CI checks it
 
@@ -204,12 +204,14 @@ export default [
   { name: "report verdicts", ...wrapped(verdicts, ["--all", "--json"], ["--all"], ["--all", "--markdown"], ["--since", "2026-01-02T00:00:00Z", "--json"], ["--since", "2026-01-06T00:00:00+00:00", "--acceptance"], ["--since", "2026-01-05T00:00:00.001Z", "--markdown"]) },
   { name: "report half of a surrogate pair", ...wrapped((ids) => [said(ids["C-1"], "contract violated", "C-1", { reason: "x\ud83d", where: "\ude00" })], ["--all", "--json"], ["--all"], ["--all", "--markdown"], ["--since", "2026-01-01T00:00:00Z", "--acceptance"]) },
   { name: "report odd times and lines", ...wrapped(oddTimes, ["--all", "--json"], ["--since", "2026-01-05T00:00:00Z"]) },
+  at("report of a log last written before the window", ["contracts", "report", "--logs", "../logs", "--since", "2026-01-02T00:00:00Z", "--json"], (box) => { observed(box); utimesSync(box.write("logs/old.jsonl", event("C-1", "contract violated")), 0, 0); }),
+  at("report without a log directory", ["contracts", "report", "--all", "--logs", "../nowhere"], good),
   report("json and markdown", ["--all", "--json", "--markdown"]),
   report("acceptance and markdown", ["--since", "2026-01-05T00:00:00Z", "--acceptance", "--markdown"]),
   report("since and all", ["--since", "2026-01-05T00:00:00Z", "--all"]),
   at("report logs from the environment", ["contracts", "report", "--all", "--json"], observed, { env: { VESTIGIUM_LOGS_DIR: "../logs" } }),
   at("report logs of the project", ["contracts", "report", "--all", "--json"], (box) => { good(box); box.write("repo/logs/x.jsonl/y", ""); box.write("repo/logs/b.jsonl", event("C-1", "contract observed")); }),
-  at("report without an inject manifest", ["contracts", "report", "--all"], (box) => { observed(box); rmSync(`${box.repo}/augur.inject.json`); }),
+  at("report without an inject manifest", ["contracts", "report", "--all", "--logs", "../logs"], (box) => { observed(box); rmSync(`${box.repo}/augur.inject.json`); }),
   at("runtime without a path", ["contracts", "runtime", "check"], contractsFile({ version: 1, contracts: [] })),
   at("runtime of a project without a manifest", ["contracts", "runtime", "check"], (box) => box.repository()),
   ...Object.entries({
@@ -262,7 +264,7 @@ export default [
     "no projects": { projects: [] }, "an unknown field": { projects: ["repo"], x: 1 }, "no JSON": "nope",
   }).flatMap(([label, fleet]) => [[], ["--json"]].map((flags) => at(`inject fleet with ${label}${flags.length > 0 ? " json" : ""}`, ["inject", "check", "--fleet", "../fleet.json", "--strict", ...flags], (box) => { good(box); box.write("fleet.json", fleet); }))),
   at("handover contracts lint", ["contracts", "lint", "--json"], typescript, { handover: true }),
-  at("handover contracts report", ["contracts", "report", "--all", "--json"], typescript, { handover: true }),
+  at("handover contracts report", ["contracts", "report", "--all", "--json", "--logs", "../logs"], typescript, { handover: true }),
   at("handover inject for a TypeScript file beside C++ contracts", inject("check", "--json"), (box) => { box.write("repo/src/a.ts", "try { x(); } catch {}\n"); injectFile({ service: "geo", include: ["src/**"] })(box); }, { handover: true }),
   at("handover inject apply", ["inject", "apply", "--project", "."], typescript, { handover: true }),
 ];
