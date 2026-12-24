@@ -214,19 +214,19 @@ private:
 
     static void append_utf8(std::string& out, char32_t cp) {
         if (cp < 0x80) {
-            out.push_back(char(cp));
+            out.push_back(static_cast<char>(cp));
         } else if (cp < 0x800) {
-            out.push_back(char(0xC0 | (cp >> 6)));
-            out.push_back(char(0x80 | (cp & 0x3F)));
+            out.push_back(static_cast<char>(0xC0 | (cp >> 6)));
+            out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
         } else if (cp < 0x10000) {
-            out.push_back(char(0xE0 | (cp >> 12)));
-            out.push_back(char(0x80 | ((cp >> 6) & 0x3F)));
-            out.push_back(char(0x80 | (cp & 0x3F)));
+            out.push_back(static_cast<char>(0xE0 | (cp >> 12)));
+            out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+            out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
         } else {
-            out.push_back(char(0xF0 | (cp >> 18)));
-            out.push_back(char(0x80 | ((cp >> 12) & 0x3F)));
-            out.push_back(char(0x80 | ((cp >> 6) & 0x3F)));
-            out.push_back(char(0x80 | (cp & 0x3F)));
+            out.push_back(static_cast<char>(0xF0 | (cp >> 18)));
+            out.push_back(static_cast<char>(0x80 | ((cp >> 12) & 0x3F)));
+            out.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+            out.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
         }
     }
 
@@ -236,11 +236,11 @@ private:
             const char c = pos_ < s_.size() ? s_[pos_] : '\0';
             out <<= 4;
             if (c >= '0' && c <= '9')
-                out |= char32_t(c - '0');
+                out |= static_cast<char32_t>(c - '0');
             else if (c >= 'a' && c <= 'f')
-                out |= char32_t(c - 'a' + 10);
+                out |= static_cast<char32_t>(c - 'a' + 10);
             else if (c >= 'A' && c <= 'F')
-                out |= char32_t(c - 'A' + 10);
+                out |= static_cast<char32_t>(c - 'A' + 10);
             else
                 return fail("Bad Unicode escape");
         }
@@ -257,7 +257,7 @@ private:
             }
             if (c < 0x20) return fail("Bad control character in string literal");
             if (c != '\\') {
-                out.push_back(char(c));
+                out.push_back(static_cast<char>(c));
                 ++pos_;
                 continue;
             }

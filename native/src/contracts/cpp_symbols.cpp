@@ -35,6 +35,7 @@ struct Tree {
                                                                             ts_parser_delete);
         if (ts_parser_set_language(parser.get(), tree_sitter_cpp()))
             tree.reset(ts_parser_parse_string_encoding(
+                // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): C API の型 (§C2.5)
                 parser.get(), nullptr, reinterpret_cast<const char*>(source.data()),
                 static_cast<std::uint32_t>(source.size() * unit_bytes), TSInputEncodingUTF16LE));
         if (!tree) throw std::runtime_error("tree-sitter could not parse the C++ source");

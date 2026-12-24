@@ -76,11 +76,13 @@ int process_id() {
 } // namespace
 
 fs::path to_path(std::string_view utf8) {
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): UTF-8 をバイトで読む (§C2.5)
     return {std::u8string(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size())};
 }
 
 std::string from_path(const fs::path& path) {
     const std::u8string text = path.u8string();
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): UTF-8 をバイトで読む (§C2.5)
     return {reinterpret_cast<const char*>(text.data()), text.size()};
 }
 
