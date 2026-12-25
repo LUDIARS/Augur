@@ -11,6 +11,7 @@
 
 namespace augur::authoring {
 
+// Thread-safety: thread-compatible。stop の指す旗だけは、別のスレッドから立ててよい
 struct ClaudeOptions {
     std::string command = "claude";
     std::vector<std::string> prefix_args; // 試験で身代わりを挟む

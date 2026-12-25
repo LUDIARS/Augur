@@ -21,6 +21,7 @@ struct HttpReply {
     [[nodiscard]] Expected<zod::Json> json() const; // Response#json
 };
 
+// Thread-safety: thread-compatible。stop の指す旗だけは、別のスレッドから立ててよい
 struct HttpLimits {
     std::chrono::seconds timeout{300};       // 応答の始まりまで。Node の fetch の既定
     const std::atomic<bool>* stop = nullptr; // 真になったら、待つのをやめる

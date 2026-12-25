@@ -22,6 +22,7 @@ struct LatencyOptions {
     double threshold_ms = 1000;
     double request_timeout_ms = 10000;
 };
+// Thread-safety: thread-compatible。stop の指す旗だけは、別のスレッドから立ててよい
 struct LatencyProbe {
     HttpGet get = http_get;
     std::function<double()> now_ms;          // 無ければ単調時計

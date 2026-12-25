@@ -28,6 +28,7 @@ struct BusOutput {
     bool stopped = false;
 };
 
+// Thread-safety: thread-compatible。stop の指す旗だけは、別のスレッドから立ててよい
 struct BusInput {
     std::string cwd;
     std::vector<std::string> argv;
