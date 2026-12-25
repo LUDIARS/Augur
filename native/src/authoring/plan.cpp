@@ -14,6 +14,7 @@
 #include <atomic>
 #include <iterator>
 #include <map>
+#include <set>
 #include <thread>
 
 namespace augur::authoring {
@@ -233,32 +234,111 @@ void fill(Json& plan, Selection selection, const Workspace& workspace) {
     plan["quota"] = quota.quota;
 }
 
+// 計画を作る単位。知らせる先が無ければ、何もしない
+struct PlanSteps {
+    Step source, impact, guardrails, targets, store;
+
+    explicit PlanSteps(const Step& root)
+        : source(root.begin({.name = "source"})),
+          impact(source.begin({.name = "impact"})),
+          guardrails(root.plan({.name = "guardrails", .after = source.unit(), .required = false})),
+          targets(root.plan({.name = "targets", .after = guardrails.unit()})),
+          store(root.plan({.name = "store", .after = targets.unit()})) {}
+
+    // 変更を読む間の失敗。Anatomia の失敗は impact に、ほかは渡された入力の失敗として source
+    // に付ける
+    template <class T>
+    Expected<T> reading(Expected<T> result) {
+        if (result) return result;
+        const Error error = because(result.error(), "input-invalid");
+        if (is_stopped(error) || error.reason.starts_with("anatomia-"))
+            impact.fail(error);
+        else
+            impact.done();
+        source.fail(error);
+        return Unexpected(error);
+    }
+    void read(const std::string& kind, std::size_t changed, std::size_t impacted) {
+        impact.done({{"changed", changed}, {"impacted", impacted}});
+        source.done({{"kind", kind}, {"changed", changed}, {"impacted", impacted}});
+    }
+    // 番人を調べない計画 (障害と、置き場の決まらない変更)
+    void without_guardrails() {
+        if (guardrails.start())
+            guardrails.done({{"webApi", false}, {"guardrails", 0}, {"diagnostics", Json::array()}});
+    }
+};
+
+// 知らせる対象の一覧。全部は保存した計画から読む
+Json target_list(const Json& plan) {
+    constexpr std::size_t most = 100;
+    Json out = Json::array();
+    for (const Json& target : plan.at("targets")) {
+        if (out.size() == most) break;
+        const Json& program = target.at("domains").at("program");
+        out.push_back({{"key", target.at("key")},
+                       {"kind", target.at("kind")},
+                       {"domain", program.empty() ? Json() : program[0]},
+                       {"file", target.at("file")}});
+    }
+    return out;
+}
+
+struct Choice {
+    std::vector<Candidate> candidates;
+    std::vector<std::string> blockers; // 置き場の決まらない関数。あれば、対象は作らない
+    std::optional<Json> guardrail_sources;
+};
+// 対象を決めて保存する。plan には、対象より前の項目が入っている
+Expected<Json> finish_plan(Json plan, Choice choice, const Workspace& workspace,
+                           const PlanStore& plans, PlanSteps& steps) {
+    if (!steps.targets.start()) return Unexpected(steps.targets.not_started());
+    AUGUR_TRY(Selection selection, steps.targets.guard(materialize(choice.candidates, workspace)));
+    fill(plan, std::move(selection), workspace);
+    if (!choice.blockers.empty()) {
+        plan["status"] = "blocked_by_domain";
+        plan["blockers"] = choice.blockers;
+    }
+    if (choice.guardrail_sources) plan["guardrailSources"] = std::move(*choice.guardrail_sources);
+    steps.targets.done({{"status", plan.at("status")}, {"targets", target_list(plan)}});
+    if (!steps.store.start()) return Unexpected(steps.store.not_started());
+    AUGUR_TRY(Json saved,
+              steps.store.guard(
+                  because(plans.save(std::move(plan), workspace.repo_path), "write-failed", true)));
+    steps.store.done({{"planId", saved.at("planId")}}, StepEffect::committed);
+    return saved;
+}
+
 Expected<Json> plan_incident(const std::string& reference, const Workspace& workspace,
                              const PlanStore& plans, const RunStore& runs,
-                             const PlanDependencies& dependencies) {
+                             const PlanDependencies& dependencies, PlanSteps& steps) {
     const std::string& repo = workspace.repo_path;
     AUGUR_TRY(
         const std::vector<IncidentAnchor> incidents,
-        intake_incident(reference,
-                        {[&](const std::string& name) { return dependencies.find(name, repo); },
-                         [&](const std::string& task) { return dependencies.where(task, repo); },
-                         runs, workspace.registry}));
+        steps.reading(intake_incident(
+            reference, {[&](const std::string& name) { return dependencies.find(name, repo); },
+                        [&](const std::string& task) { return dependencies.where(task, repo); },
+                        runs, workspace.registry})));
     std::vector<Candidate> candidates;
+    std::size_t impacted = 0;
     for (const IncidentAnchor& incident : incidents) {
         AUGUR_TRY(const std::vector<Json> callers,
-                  dependencies.callers(incident.anchor, repo, workspace.config.caller_depth));
+                  steps.reading(
+                      dependencies.callers(incident.anchor, repo, workspace.config.caller_depth)));
         Candidate candidate;
         candidate.key = "regression:" + incident.anchor;
         candidate.kind = "regression";
         if (incident.domains)
             candidate.domains = *incident.domains;
         else {
-            AUGUR_TRY(candidate.domains, domains_for(incident.anchor, incident.subject.file,
-                                                     nullptr, workspace.program));
+            AUGUR_TRY(candidate.domains,
+                      steps.reading(domains_for(incident.anchor, incident.subject.file, nullptr,
+                                                workspace.program)));
         }
         candidate.anchors = {incident.anchor};
         for (const Json& hit : callers)
             if (!hit.at("anchor").is_null()) candidate.impacted.push_back(text_of(hit, "anchor"));
+        impacted += candidate.impacted.size();
         candidate.subject = incident.subject;
         candidate.risks = {"boundary", "state_transition"};
         candidate.facts.incident = true;
@@ -267,13 +347,38 @@ Expected<Json> plan_incident(const std::string& reference, const Workspace& work
                                   {"expectedAfterFix", incident.expected_after_fix}};
         candidates.push_back(std::move(candidate));
     }
-    AUGUR_TRY(Selection selection, materialize(candidates, workspace));
-    AUGUR_TRY(const GitMetadata git, read_git_metadata(repo));
+    AUGUR_TRY(const GitMetadata git, steps.reading(read_git_metadata(repo)));
+    steps.read("incident", incidents.size(), impacted);
+    steps.without_guardrails();
     Json plan{{"repository", workspace.config.repository},
               {"headSha", git.head_sha},
               {"source", {{"type", "incident"}, {"ref", reference}}}};
-    fill(plan, std::move(selection), workspace);
-    return plans.save(std::move(plan), repo);
+    return finish_plan(std::move(plan), {std::move(candidates), {}, std::nullopt}, workspace, plans,
+                       steps);
+}
+
+// 体験の目標と応答時間の番人を choice に足す。Elegantia に届かなくても、既定の番人で続ける
+Expected<Done> add_guardrails(Choice& choice, const Json& source, const Json& analysis,
+                              const Workspace& workspace, const LatencyDependencies& sources,
+                              Step& step) {
+    const std::size_t before = choice.candidates.size();
+    AUGUR_TRY(std::vector<Candidate> experience,
+              experience_guardrails(source, analysis, workspace));
+    std::move(experience.begin(), experience.end(), std::back_inserter(choice.candidates));
+    LatencyPlan latency = plan_latency_guardrails(
+        {workspace.repo_path, analysis, workspace.program, workspace.registry, choice.candidates},
+        sources);
+    std::move(latency.candidates.begin(), latency.candidates.end(),
+              std::back_inserter(choice.candidates));
+    const std::string asked = text_of(latency.sources.at("elegantia"), "status");
+    if (asked == "ok" || asked == "not_queried")
+        step.done({{"webApi", latency.sources.at("webApi")},
+                   {"guardrails", choice.candidates.size() - before},
+                   {"diagnostics", latency.sources.at("diagnostics")}});
+    else
+        step.fail(because(failed("Elegantia " + asked), "catalog-unreachable", true));
+    choice.guardrail_sources = std::move(latency.sources);
+    return Done{};
 }
 
 // repository・headSha・source
@@ -299,24 +404,27 @@ Expected<Json> plan_header(const Json& source, const Json& analysis, const Works
 
 } // namespace
 
-PlanDependencies PlanDependencies::system(const std::string& home) {
-    const Anatomia anatomia = Anatomia::locate(home);
+PlanDependencies PlanDependencies::system(const std::string& home, const std::atomic<bool>* stop) {
+    Anatomia anatomia = Anatomia::locate(home);
+    anatomia.stop = stop;
+    // 形の合わない答えは、頼み方を変えても直らない
+    const auto read = [](auto answer) { return because(std::move(answer), "anatomia-bad-output"); };
     return {
-        [anatomia](const std::string& repo, const std::optional<std::string>& base,
-                   const std::optional<int>& caller_depth) {
-            return anatomia.pr_review(repo, base, caller_depth);
+        [=](const std::string& repo, const std::optional<std::string>& base,
+            const std::optional<int>& caller_depth) {
+            return read(anatomia.pr_review(repo, base, caller_depth));
         },
-        [anatomia](const std::string& repo) { return anatomia.domains_program(repo); },
-        [anatomia](const std::string& name, const std::string& repo, int depth) {
-            return anatomia.callers(name, repo, depth);
+        [=](const std::string& repo) { return read(anatomia.domains_program(repo)); },
+        [=](const std::string& name, const std::string& repo, int depth) {
+            return read(anatomia.callers(name, repo, depth));
         },
-        [anatomia](const std::string& name, const std::string& repo) {
-            return anatomia.find(name, repo);
+        [=](const std::string& name, const std::string& repo) {
+            return read(anatomia.find(name, repo));
         },
-        [anatomia](const std::string& task, const std::string& repo) {
-            return anatomia.where(task, repo);
+        [=](const std::string& task, const std::string& repo) {
+            return read(anatomia.where(task, repo));
         },
-        {[anatomia](const std::string& repo) { return anatomia.entrypoints(repo); },
+        {[=](const std::string& repo) { return read(anatomia.entrypoints(repo)); },
          read_repo_services,
          [home] {
              return fetch_antipatterns(
@@ -327,54 +435,56 @@ PlanDependencies PlanDependencies::system(const std::string& home) {
 
 Expected<Json> create_test_plan(const std::string& repo_path, const std::optional<Json>& raw_source,
                                 const PlanStore& plans, const RunStore& runs,
-                                const PlanDependencies& dependencies) {
+                                const PlanDependencies& dependencies, const Step& root) {
     Json raw{{"repoPath", repo_path}};
     if (raw_source) raw["source"] = *raw_source;
     const auto parsed = parse_with(input_schema(), raw);
     if (!parsed) return Unexpected(input_error(issue_list(parsed.error())));
     const Json source = parsed->at("source");
 
+    PlanSteps steps(root);
     Workspace workspace;
     workspace.repo_path = resolve_path(repo_path);
-    AUGUR_TRY(workspace.config, load_tests_config(workspace.repo_path));
+    AUGUR_TRY(workspace.config, steps.reading(load_tests_config(workspace.repo_path)));
     workspace.layout = layout_of(workspace.config);
-    AUGUR_TRY(workspace.registry, load_registry(workspace.repo_path));
-    AUGUR_TRY(workspace.program, dependencies.domains(workspace.repo_path));
+    AUGUR_TRY(workspace.registry, steps.reading(load_registry(workspace.repo_path)));
+    AUGUR_TRY(workspace.program, steps.reading(dependencies.domains(workspace.repo_path)));
     if (source.at("type") == "incident")
-        return plan_incident(text_of(source, "file"), workspace, plans, runs, dependencies);
+        return plan_incident(text_of(source, "file"), workspace, plans, runs, dependencies, steps);
 
-    AUGUR_TRY(const Json analysis, analysis_for(source, workspace, dependencies));
+    AUGUR_TRY(const Json analysis, steps.reading(analysis_for(source, workspace, dependencies)));
     if (!analysis.at("diff").at("available").get<bool>())
-        return Unexpected(input_error("analysis.diff.available must be true"));
-    AUGUR_TRY(Json plan, plan_header(source, analysis, workspace));
-    const std::vector<std::string> blockers =
+        return steps.reading(
+            Expected<Json>(Unexpected(input_error("analysis.diff.available must be true"))));
+    AUGUR_TRY(Json plan, steps.reading(plan_header(source, analysis, workspace)));
+    Choice choice;
+    choice.blockers =
         sorted(texts_of(analysis.at("domain").at("dualLayer"), "unclassifiedAnchors"));
-    if (!blockers.empty()) {
-        fill(plan, {}, workspace);
-        plan["status"] = "blocked_by_domain";
-        plan["blockers"] = blockers;
-        return plans.save(std::move(plan), workspace.repo_path);
+    const std::string kind = source.contains("analysisFile") ? "analysis" : "analyze";
+    if (!choice.blockers.empty()) {
+        steps.read(kind, changed_anchors(analysis).size(), 0);
+        steps.without_guardrails();
+        return finish_plan(std::move(plan), std::move(choice), workspace, plans, steps);
     }
 
-    AUGUR_TRY(const Impact impacted,
-              impact_by_anchor(analysis, workspace, without_impact(source), dependencies));
+    AUGUR_TRY(
+        const Impact impacted,
+        steps.reading(impact_by_anchor(analysis, workspace, without_impact(source), dependencies)));
     const std::string evidence = source.at("type") == "pr" ? text_or(source, "title", "") + "\n" +
                                                                  text_or(source, "body", "")
                                                            : "";
-    AUGUR_TRY(std::vector<Candidate> candidates,
-              derive_pr_targets({analysis, workspace.program, impacted, workspace.registry,
-                                 workspace.config, evidence}));
-    AUGUR_TRY(std::vector<Candidate> guardrails,
-              experience_guardrails(source, analysis, workspace));
-    std::move(guardrails.begin(), guardrails.end(), std::back_inserter(candidates));
-    LatencyPlan latency = plan_latency_guardrails(
-        {workspace.repo_path, analysis, workspace.program, workspace.registry, candidates},
-        dependencies.latency);
-    std::move(latency.candidates.begin(), latency.candidates.end(), std::back_inserter(candidates));
-    AUGUR_TRY(Selection selection, materialize(candidates, workspace));
-    fill(plan, std::move(selection), workspace);
-    plan["guardrailSources"] = std::move(latency.sources);
-    return plans.save(std::move(plan), workspace.repo_path);
+    AUGUR_TRY(choice.candidates,
+              steps.reading(derive_pr_targets({analysis, workspace.program, impacted,
+                                               workspace.registry, workspace.config, evidence})));
+    std::set<std::string> callers;
+    for (const auto& [anchor, found] : impacted) callers.insert(found.begin(), found.end());
+    steps.read(kind, impacted.size(), callers.size());
+
+    if (!steps.guardrails.start()) return Unexpected(steps.guardrails.not_started());
+    AUGUR_TRY([[maybe_unused]] const Done added,
+              steps.guardrails.guard(add_guardrails(choice, source, analysis, workspace,
+                                                    dependencies.latency, steps.guardrails)));
+    return finish_plan(std::move(plan), std::move(choice), workspace, plans, steps);
 }
 
 } // namespace augur::authoring

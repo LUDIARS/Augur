@@ -5,7 +5,9 @@
 #include "authoring/guardrails.hpp"
 #include "authoring/plan_store.hpp"
 #include "ledger/run_store.hpp"
+#include "support/steps.hpp"
 
+#include <atomic>
 #include <functional>
 #include <optional>
 #include <string>
@@ -29,13 +31,15 @@ struct PlanDependencies {
     LatencyDependencies latency;
 
     // Anatomia の CLI、リポの excubitor.catalog.yaml、Elegantia
-    static PlanDependencies system(const std::string& home);
+    // stop が真になったら、動いている Anatomia を止める
+    static PlanDependencies system(const std::string& home,
+                                   const std::atomic<bool>* stop = nullptr);
 };
 
 // source は {type: "pr" | "incident" | "experience", …} (spec/interface/tests-api.md)。
-// 渡されなかったら空
+// 渡されなかったら空。root には、spec/interface/test-operations.md の test.plan.create の単位を足す
 Expected<Json> create_test_plan(const std::string& repo_path, const std::optional<Json>& source,
                                 const PlanStore& plans, const RunStore& runs,
-                                const PlanDependencies& dependencies);
+                                const PlanDependencies& dependencies, const Step& root = Step());
 
 } // namespace augur::authoring

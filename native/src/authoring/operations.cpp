@@ -52,27 +52,30 @@ std::vector<std::string> ux_refs_in(const std::string& source) {
 
 } // namespace
 
-Operations Operations::system(const AugurConfig& config) {
+Operations Operations::system(const AugurConfig& config, const std::atomic<bool>* stop) {
+    ClaudeOptions claude;
+    claude.stop = stop;
     return {config,
             {config.data_dir},
-            PlanDependencies::system(config.home),
-            {[&config](const RunInput& input) -> Expected<RunRecord> {
+            PlanDependencies::system(config.home, stop),
+            {[&config](const RunInput& input, const Step& step) -> Expected<RunRecord> {
                  AUGUR_TRY(RunStore store, RunStore::open(config));
-                 return execute_run(input, config, store);
+                 return execute_run(input, config, store, step);
              },
-             {}}};
+             claude}};
 }
 
-Expected<Json> Operations::plan(const std::string& repo_path,
-                                const std::optional<Json>& source) const {
+Expected<Json> Operations::plan(const std::string& repo_path, const std::optional<Json>& source,
+                                const Step& root) const {
     AUGUR_TRY(const RunStore runs, RunStore::open(config));
-    return create_test_plan(repo_path, source, plans, runs, planning);
+    return create_test_plan(repo_path, source, plans, runs, planning, root);
 }
 
 Expected<Json> Operations::stored_plan(const std::string& plan_id) const {
     AUGUR_TRY([[maybe_unused]] const Json checked, parse_with(*plan_id_schema(), Json(plan_id)));
     AUGUR_TRY(auto stored, plans.get(plan_id));
-    if (!stored) return Unexpected(failed("test plan not found: " + plan_id, 1));
+    if (!stored)
+        return Unexpected(because(failed("test plan not found: " + plan_id, 1), "plan-not-found"));
     return std::move(*stored);
 }
 
@@ -147,9 +150,10 @@ Expected<Json> Operations::register_from_plan(const std::string& repo_path,
     return Json{{"registered", registered}, {"unmatched", unmatched}};
 }
 
-Expected<Json> Operations::author(const AuthorInput& input) const {
-    AUGUR_TRY(const Json stored, stored_plan(input.plan_id));
-    return author_tests(input, stored, config.authoring_model, clock, authoring);
+Expected<Json> Operations::author(const AuthorInput& input, const Step& root) const {
+    Step load = root.begin({.name = "load"});
+    AUGUR_TRY(const Json stored, load.guard(stored_plan(input.plan_id)));
+    return author_tests(input, stored, config.authoring_model, clock, authoring, root, load);
 }
 
 } // namespace augur::authoring

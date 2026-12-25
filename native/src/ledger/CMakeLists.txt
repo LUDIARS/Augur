@@ -18,5 +18,8 @@ if(BUILD_TESTING)
     add_test(NAME ledger.chains
       COMMAND ${AUGUR_NODE} "${PROJECT_SOURCE_DIR}/tests/ledger/chains.mjs" $<TARGET_FILE:augur>)
     set_tests_properties(ledger.chains PROPERTIES LABELS ledger TIMEOUT 180)
+    add_test(NAME ledger.delivery_chains
+      COMMAND ${AUGUR_NODE} "${PROJECT_SOURCE_DIR}/tests/ledger/delivery_chains.mjs" $<TARGET_FILE:augur>)
+    set_tests_properties(ledger.delivery_chains PROPERTIES LABELS ledger TIMEOUT 180)
   endif()
 endif()

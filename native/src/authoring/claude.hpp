@@ -3,6 +3,7 @@
 // claude -p に 1 件ずつテストを書かせ、返事を確かめる (src/tests/author/claude-cli.ts)。
 #include "support/error.hpp"
 
+#include <atomic>
 #include <chrono>
 #include <optional>
 #include <string>
@@ -14,6 +15,7 @@ struct ClaudeOptions {
     std::string command = "claude";
     std::vector<std::string> prefix_args; // 試験で身代わりを挟む
     std::chrono::milliseconds timeout{120000};
+    const std::atomic<bool>* stop = nullptr; // 真になったら、動いている claude を止める
 };
 struct ClaudeRequest {
     std::string model; // 役の名前 (sonnet など) か、モデルの番号

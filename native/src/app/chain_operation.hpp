@@ -40,6 +40,7 @@ struct ChainOperation {
     BasicExpected<ChainWork, ChainRefusal> (*prepare)(const zod::Json& params, const Io& io);
 };
 
+std::span<const ChainOperation> authoring_chains();
 std::span<const ChainOperation> ledger_chains();
 
 // augur chain <操作>。終了コードを返す。結果は終端の封筒で読み、終了コードでは決めない

@@ -4,6 +4,7 @@
 #include "authoring/patterns.hpp"
 #include "support/js_parse.hpp"
 #include "support/js_text.hpp"
+#include "support/steps.hpp"
 
 #include "lapilli/one_shot.hpp"
 #include "lapilli/process.hpp"
@@ -18,7 +19,10 @@ namespace {
 using lapilli::text::ascii_lower;
 using lapilli::text::js_trim;
 
-Unexpected rejected(std::string message) { return Unexpected(failed(std::move(message), 1)); }
+// 答えの形が合わない
+Unexpected rejected(std::string message) {
+    return Unexpected(because(failed(std::move(message), 1), "llm-bad-output", true));
+}
 
 const zod::Schema& envelope_schema() {
     using namespace zod;
@@ -175,7 +179,7 @@ Expected<std::string> invoke(const ClaudeRequest& request, const ClaudeOptions& 
         model = lapilli::one_shot::resolve_model(request.model, lapilli::one_shot::Provider::claude,
                                                  lapilli::process::current_environment());
     } catch (const lapilli::one_shot::OneShotError& error) {
-        return rejected(error.what());
+        return Unexpected(because(failed(error.what(), 1), "model-unknown"));
     }
     lapilli::process::Spec spec;
     spec.argv = {options.command};
@@ -186,21 +190,28 @@ Expected<std::string> invoke(const ClaudeRequest& request, const ClaudeOptions& 
     spec.timeout = options.timeout;
     spec.max_stdout = 512U << 20U;
     spec.stderr_tail_only = true;
-    const lapilli::process::Result result = lapilli::process::run(spec);
+    const lapilli::process::Result result = lapilli::process::run(spec, options.stop);
+    if (result.cancelled) return Unexpected(stopped_error());
     if (const auto& error = result.spawn_error) {
         const bool missing = error->kind == lapilli::process::SpawnErrorKind::not_found;
-        return Unexpected(failed(missing ? "claude CLI not found: " + options.command
-                                         : "claude CLI failed to start: spawn " + options.command +
-                                               " " + error->errno_name));
+        return Unexpected(because(failed(missing ? "claude CLI not found: " + options.command
+                                                 : "claude CLI failed to start: spawn " +
+                                                       options.command + " " + error->errno_name),
+                                  "llm-unavailable"));
     }
     if (result.timed_out)
-        return rejected("claude CLI timed out after " + std::to_string(options.timeout.count()) +
-                        "ms");
+        return Unexpected(because(
+            failed("claude CLI timed out after " + std::to_string(options.timeout.count()) + "ms",
+                   1),
+            "time-limit"));
     if (result.output_overflow) return rejected("claude CLI output is too large");
     if (result.exit_code != 0)
-        return rejected("claude CLI exited " +
-                        (result.signal != 0 ? "by signal" : std::to_string(result.exit_code)) +
-                        ": " + js_cut(lapilli::text::sanitize_utf8(result.err), -2000));
+        return Unexpected(because(
+            failed("claude CLI exited " +
+                       (result.signal != 0 ? "by signal" : std::to_string(result.exit_code)) +
+                       ": " + js_cut(lapilli::text::sanitize_utf8(result.err), -2000),
+                   1),
+            "llm-failed", true));
     return lapilli::text::sanitize_utf8(result.out);
 }
 
