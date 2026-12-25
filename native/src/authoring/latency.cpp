@@ -4,6 +4,7 @@
 #include "authoring/patterns.hpp"
 #include "support/collate.hpp"
 #include "support/files.hpp"
+#include "support/ids.hpp"
 
 #include "lapilli/js_math.hpp"
 #include "lapilli/text.hpp"
@@ -46,6 +47,7 @@ Json probe_route(const std::string& base_url, const HttpRoute& route, const Late
         return out;
     };
     for (double index = 0; index < options.iterations; ++index) {
+        if (probe.stop != nullptr && *probe.stop) return stop("error", "stopped");
         const double started = now_ms();
         const HttpAnswer answer =
             probe.get(base_url + *route.path,
@@ -70,6 +72,21 @@ Json probe_route(const std::string& base_url, const HttpRoute& route, const Late
         out["reason"] = "p95 " + number_text(tenth(p95)) + "ms exceeds " +
                         number_text(options.threshold_ms) + "ms";
     return out;
+}
+
+// 知らせる形。時間は整数のマイクロ秒
+Json probe_result(const Json& measured) {
+    const auto micros = [&](const char* key) {
+        return measured.contains(key)
+                   ? Json(lapilli::js_math::js_round(measured.at(key).get<double>() * 1000))
+                   : Json();
+    };
+    return {{"path", measured.at("path")},
+            {"status", measured.at("status")},
+            {"samples", measured.at("samples")},
+            {"p95Us", micros("p95Ms")},
+            {"maxUs", micros("maxMs")},
+            {"reason", measured.contains("reason") ? measured.at("reason") : Json()}};
 }
 
 Expected<CatalogService> pick_service(const std::vector<CatalogService>& services,
@@ -108,7 +125,7 @@ double percentile(std::vector<double> samples, double p) {
 }
 
 Json measure_latency(const std::string& base_url, const RouteSelection& selection,
-                     const LatencyOptions& options, const LatencyProbe& probe) {
+                     const LatencyOptions& options, const LatencyProbe& probe, const Step& step) {
     std::string base = base_url;
     while (base.ends_with('/')) base.pop_back();
     std::vector<Json> routes;
@@ -119,8 +136,18 @@ Json measure_latency(const std::string& base_url, const RouteSelection& selectio
         item["reason"] = reason;
         routes.push_back(std::move(item));
     }
-    for (const HttpRoute& route : selection.probes)
-        routes.push_back(probe_route(base, route, options, probe));
+    for (const HttpRoute& route : selection.probes) {
+        // 同じ道は 1 度しか選ばれていない
+        const std::string key = sha256_hex("GET " + *route.path).substr(0, 24);
+        Step one = step.plan({.name = "probe", .key = key, .required = false});
+        if (!one.start()) break;
+        Json measured = probe_route(base, route, options, probe);
+        if (step.stop_requested())
+            one.fail(stopped_error());
+        else
+            one.done(probe_result(measured));
+        routes.push_back(std::move(measured));
+    }
     std::stable_sort(routes.begin(), routes.end(), [](const Json& left, const Json& right) {
         for (const char* key : {"path", "method", "symbol"})
             if (const int order = locale_compare(text_of(left, key), text_of(right, key));
@@ -151,18 +178,51 @@ Json measure_latency(const std::string& base_url, const RouteSelection& selectio
 }
 
 Expected<Json> check_latency(const std::string& repo_path, const LatencyOptions& options,
-                             const LatencyCheckDependencies& dependencies) {
+                             const LatencyCheckDependencies& dependencies, const Step& root) {
     const std::string repo = resolve_path(repo_path);
-    AUGUR_TRY(const std::vector<CatalogService> services, dependencies.services(repo));
-    AUGUR_TRY(const CatalogService service, pick_service(services, options.service));
+    Step choosing = root.begin({.name = "routes"});
+    Step probing = root.plan({.name = "probes", .after = choosing.unit()});
+    Step judging = root.plan({.name = "verdict", .after = probing.unit()});
+    AUGUR_TRY(const std::vector<CatalogService> services,
+              choosing.guard(because(dependencies.services(repo), "catalog-invalid")));
+    AUGUR_TRY(
+        const CatalogService service,
+        choosing.guard(because(pick_service(services, options.service), "service-not-found")));
     const auto base_url = base_url_for(service);
-    if (!base_url) return Unexpected(failed(base_url.error().message, 1));
-    AUGUR_TRY(const Json graph, dependencies.entrypoints(repo));
+    if (!base_url)
+        return choosing.guard(Expected<Json>(
+            Unexpected(because(failed(base_url.error().message, 1), "service-not-found"))));
+    Step asking = choosing.begin({.name = "entrypoints"});
+    const auto graph = asking.guard(because(dependencies.entrypoints(repo), "anatomia-bad-output"));
+    if (!graph) return choosing.guard(Expected<Json>(Unexpected(graph.error())));
+    asking.done({{"entries", graph->at("entries").size()}});
     const RouteSelection selection =
-        select_probes(http_routes_from(graph, repo_source_reader(repo)));
+        select_probes(http_routes_from(*graph, repo_source_reader(repo)));
+    constexpr std::size_t most = 100;
+    if (root.stop() != nullptr && selection.probes.size() > most)
+        return choosing.guard(Expected<Json>(
+            Unexpected(because(failed(std::to_string(selection.probes.size()) +
+                                      " routes to measure; at most " + std::to_string(most)),
+                               "unit-limit"))));
+    choosing.done({{"probes", selection.probes.size()}, {"skipped", selection.skipped.size()}});
+
+    if (!probing.start()) return Unexpected(probing.not_started());
     Json out{{"service", service.code}};
-    const Json report = measure_latency(*base_url, selection, options, dependencies.probe);
+    const Json report = measure_latency(*base_url, selection, options, dependencies.probe, probing);
+    if (probing.stop_requested()) {
+        probing.fail(stopped_error());
+        return Unexpected(stopped_error());
+    }
+    probing.done({{"measured", report.at("summary").at("measured")}});
     for (const auto& [key, value] : report.items()) out[key] = value;
+    if (judging.start()) judging.done(latency_counts(out));
+    return out;
+}
+
+Json latency_counts(const Json& report) {
+    const Json& summary = report.at("summary");
+    Json out = Json::object();
+    for (const char* key : {"passed", "failed", "skipped", "error"}) out[key] = summary.at(key);
     return out;
 }
 

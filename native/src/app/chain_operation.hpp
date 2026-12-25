@@ -41,6 +41,7 @@ struct ChainOperation {
 };
 
 std::span<const ChainOperation> authoring_chains();
+std::span<const ChainOperation> contracts_chains();
 std::span<const ChainOperation> ledger_chains();
 
 // augur chain <操作>。終了コードを返す。結果は終端の封筒で読み、終了コードでは決めない

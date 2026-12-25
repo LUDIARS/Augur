@@ -57,6 +57,7 @@ Expected<std::optional<ContractsManifest>> load_manifest(const std::string& proj
 
 Expected<Json> load_review(const std::string& home, const std::string& project_dir,
                            const ContractSelection& selection) {
+    if (selection.review != nullptr) return *selection.review;
     if (!selection.analysis_file)
         return with_issue_list(Anatomia::locate(home).pr_review(project_dir, selection.diff_base));
     AUGUR_TRY(const Json raw, read_json(*selection.analysis_file));
@@ -156,8 +157,9 @@ Expected<Json> run_inject(const std::string& project_dir, InjectAction action,
             text = std::move(*edited);
             changed.push_back(file);
             if (options.write) {
-                AUGUR_TRY([[maybe_unused]] const Done written,
-                          write_text(full, lapilli::text::to_utf8(text)));
+                AUGUR_TRY(
+                    [[maybe_unused]] const Done written,
+                    because(write_text(full, lapilli::text::to_utf8(text)), "write-failed", true));
             }
         }
         if (action == InjectAction::remove) continue;

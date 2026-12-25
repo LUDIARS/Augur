@@ -37,12 +37,12 @@ Augur の外から呼ばれる口の全部を載せる。書き方は AIFormat �
 |---|---|---|---|---|---|
 | [`plan.create`](./cli.md#options) | `augur plan` | 単発 | 1000 / - | なし | `anatomia`、`cli` |
 | [`review-plan.create`](./review-plan-cli.md#command) | `augur review-plan` | 単発 | 1000 / - | なし | `revisor` |
-| [`contract.log.inject`](./contract-operations.md#contractloginject) | `augur inject scan` | チェーン (これから) | 1000 / 1800000 | なし | `cli` |
-| [`contract.log.inject`](./contract-operations.md#contractloginject) | `augur inject apply` | チェーン (これから) | 1000 / 1800000 | あり | `cli` |
-| [`contract.log.inject`](./contract-operations.md#contractloginject) | `augur inject check` | チェーン (これから) | 1000 / 1800000 | なし | `cli` |
-| [`contract.log.inject`](./contract-operations.md#contractloginject) | `augur inject remove` | チェーン (これから) | 1000 / 1800000 | あり | `cli` |
+| [`contract.log.inject`](./contract-operations.md#contractloginject) | `augur inject scan` | チェーン | 1000 / 1800000 | なし | `cli` |
+| [`contract.log.inject`](./contract-operations.md#contractloginject) | `augur inject apply` | チェーン | 1000 / 1800000 | あり | `cli` |
+| [`contract.log.inject`](./contract-operations.md#contractloginject) | `augur inject check` | チェーン | 1000 / 1800000 | なし | `cli` |
+| [`contract.log.inject`](./contract-operations.md#contractloginject) | `augur inject remove` | チェーン | 1000 / 1800000 | あり | `cli` |
 | [`contract.lint`](./inject-cli.md#augur-contracts-lint) | `augur contracts lint` | 単発 | 1000 / - | なし | `cli` |
-| [`contract.report.read`](./contract-operations.md#contractreportread) | `augur contracts report` | チェーン (これから) | 1000 / 300000 | なし | `concordia`、`cli` |
+| [`contract.report.read`](./contract-operations.md#contractreportread) | `augur contracts report` | チェーン | 1000 / 300000 | なし | `concordia`、`cli` |
 | [`contract.runtime.sync`](./inject-cli.md#augur-contracts-runtime) | `augur contracts runtime sync` | 単発 | 1000 / - | あり | `cli` |
 | [`contract.runtime.check`](./inject-cli.md#augur-contracts-runtime) | `augur contracts runtime check` | 単発 | 1000 / - | なし | `cli` |
 | [`test.list`](./tests-cli.md#コマンド) | `augur tests list` | 単発 | 1000 / - | なし | `concordia`、`cli` |
@@ -63,7 +63,7 @@ Augur の外から呼ばれる口の全部を載せる。書き方は AIFormat �
 | [`test.retire.sweep`](./tests-cli.md#コマンド) | `augur tests sweep` | 単発 | 1000 / - | あり (`--apply`) | `cli` |
 | [`test.retire.revive`](./tests-cli.md#コマンド) | `augur tests revive` | 単発 | 1000 / - | あり | `cli` |
 | [`test.retire.prune`](./tests-cli.md#コマンド) | `augur tests prune` | 単発 | 1000 / - | あり (`--apply`) | `cli` |
-| [`service.latency.measure`](./test-operations.md#servicelatencymeasure) | `augur tests latency` | チェーン (これから) | 1000 / 3600000 | なし | `cli` |
+| [`service.latency.measure`](./test-operations.md#servicelatencymeasure) | `augur tests latency` | チェーン | 1000 / 3600000 | なし | `cli` |
 | [`server.start`](./http-api.md#overview) | `augur serve` | 単発 | 1000 / - | 常駐を始める | `cli` |
 | [`mcp.start`](./tests-api.md#3-mcp-augur-mcp) | `augur mcp` | 単発 | 1000 / - | 標準入出力で動き続ける | AI の host |
 

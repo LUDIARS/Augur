@@ -3,6 +3,7 @@
 
 #include "support/files.hpp"
 #include "support/ids.hpp"
+#include "support/steps.hpp"
 
 #include "lapilli/text.hpp"
 
@@ -30,7 +31,8 @@ bool too_long(const std::string& line) {
 }
 
 Expected<Done> read_lines(const std::string& path,
-                          const std::function<void(std::string_view)>& deliver) {
+                          const std::function<void(std::string_view)>& deliver,
+                          const std::atomic<bool>* stop) {
     errno = 0;
     std::ifstream input(to_path(path), std::ios::binary);
     if (!input) {
@@ -49,6 +51,7 @@ Expected<Done> read_lines(const std::string& path,
     std::vector<char> buffer(64u * 1024u);
     std::string line;
     while (input) {
+        if (stop != nullptr && *stop) return Unexpected(stopped_error());
         input.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
         std::string_view chunk(buffer.data(), static_cast<std::size_t>(input.gcount()));
         while (!chunk.empty()) {
@@ -79,11 +82,11 @@ std::optional<fs::file_time_type> oldest_write(const std::optional<std::string>&
 
 } // namespace
 
-Expected<Done> for_each_log_line(const std::string& logs_dir,
-                                 const std::function<void(std::string_view)>& line,
-                                 const std::optional<std::string>& since) {
+Expected<LogFiles> list_log_files(const std::string& logs_dir,
+                                  const std::optional<std::string>& since) {
+    LogFiles out;
     std::error_code error;
-    if (!fs::is_directory(to_path(logs_dir), error)) return Done{};
+    if (!fs::is_directory(to_path(logs_dir), error)) return out;
     std::vector<std::string> names;
     fs::directory_iterator entries(to_path(logs_dir), error);
     for (; !error && entries != fs::directory_iterator(); entries.increment(error)) {
@@ -100,13 +103,32 @@ Expected<Done> for_each_log_line(const std::string& logs_dir,
                    ", scandir '" + logs_dir + "'"));
     std::sort(names.begin(), names.end(), lapilli::text::JsLess{});
     const std::optional<fs::file_time_type> oldest = oldest_write(since);
-    for (const std::string& name : names) {
-        const fs::path path = to_path(logs_dir) / to_path(name);
+    for (std::string& name : names) {
         if (oldest) {
-            const fs::file_time_type written = fs::last_write_time(path, error);
-            if (!error && written < *oldest) continue;
+            const fs::file_time_type written =
+                fs::last_write_time(to_path(logs_dir) / to_path(name), error);
+            if (!error && written < *oldest) {
+                ++out.skipped;
+                continue;
+            }
         }
-        AUGUR_TRY([[maybe_unused]] const Done read, read_lines(from_path(path), line));
+        out.names.push_back(std::move(name));
+    }
+    return out;
+}
+
+Expected<Done> read_log_file(const std::string& logs_dir, const std::string& name,
+                             const std::function<void(std::string_view)>& line,
+                             const std::atomic<bool>* stop) {
+    return read_lines(from_path(to_path(logs_dir) / to_path(name)), line, stop);
+}
+
+Expected<Done> for_each_log_line(const std::string& logs_dir,
+                                 const std::function<void(std::string_view)>& line,
+                                 const std::optional<std::string>& since) {
+    AUGUR_TRY(const LogFiles files, list_log_files(logs_dir, since));
+    for (const std::string& name : files.names) {
+        AUGUR_TRY([[maybe_unused]] const Done read, read_log_file(logs_dir, name, line));
     }
     return Done{};
 }

@@ -7,21 +7,19 @@
 #include "support/files.hpp"
 #include "support/ids.hpp"
 #include "support/js_text.hpp"
+#include "support/parallel.hpp"
 
 #include "lapilli/ordered.hpp"
 #include "lapilli/text.hpp"
 #include "lapilli/url.hpp"
 
 #include <algorithm>
-#include <atomic>
 #include <chrono>
 #include <cmath>
-#include <functional>
 #include <map>
 #include <mutex>
 #include <optional>
 #include <set>
-#include <thread>
 #include <vector>
 
 namespace augur {
@@ -256,18 +254,6 @@ std::set<std::string> registered_keys(const Json& evidence) {
     return out;
 }
 
-// work(0) から work(count - 1) までを、4 つまで並べて呼ぶ。偽を返したら、残りは始めない
-void in_parallel(std::size_t count, const std::function<bool(std::size_t)>& work) {
-    std::atomic<std::size_t> cursor = 0;
-    std::atomic<bool> stopped = false;
-    std::vector<std::jthread> workers;
-    for (std::size_t i = 0; i < std::min<std::size_t>(4, count); ++i)
-        workers.emplace_back([&] {
-            for (std::size_t at = cursor++; at < count && !stopped; at = cursor++)
-                if (!work(at)) stopped = true;
-        });
-}
-
 Error too_many(const char* what, std::size_t count, std::size_t most) {
     return because(failed(std::to_string(count) + " " + what + "; at most " + std::to_string(most)),
                    "unit-limit");
@@ -290,7 +276,7 @@ Expected<std::map<std::string, Json>> read_workspaces(const Praeforma& praeforma
     std::map<std::string, Json> found;
     std::optional<Error> refused;
     std::mutex mutex;
-    in_parallel(scenarios.size(), [&](std::size_t at) {
+    in_parallel(scenarios.size(), 4, [&](std::size_t at) {
         const std::string& scenario = scenarios[at];
         Step one = step.plan({.name = "workspace", .key = step_key(scenario), .required = false});
         if (!one.start()) {
@@ -405,7 +391,7 @@ Expected<Json> publish_evidence_in_steps(const RunRecord& run, const TestRecords
     std::size_t posted = 0;
     std::optional<Error> broken; // 記録に残せない、単位を足せない
     std::mutex mutex;
-    in_parallel(targets.size(), [&](std::size_t at) {
+    in_parallel(targets.size(), 4, [&](std::size_t at) {
         const Target& target = targets[at];
         const auto workspace = workspaces.find(target.scenario_id);
         if (workspace == workspaces.end()) return true; // 理由は workspace の行に出ている

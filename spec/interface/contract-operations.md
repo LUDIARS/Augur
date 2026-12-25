@@ -25,7 +25,7 @@ status: planned
 | 項目 | 内容 |
 |---|---|
 | 目的 | Concordia が、委託した作業の契約が満たされたかを受け取る |
-| 口 | `augur contracts report`。運び方は未確定 |
+| 口 | `augur chain contract.report.read`。今の口は `augur contracts report` |
 | 認証と認可 | [common.md](./common.md#認証と認可)のとおり |
 | 副作用 | なし |
 | 使う相手 | `concordia`、`cli` |
@@ -41,7 +41,7 @@ status: planned
 | 項目 | 型 | 必須 | 値域 |
 |---|---|---|---|
 | `project` | 文字列 | 任意 | 作業ツリーの場所。省くと今の場所 |
-| `logs` | 文字列 | 任意 | 記録のフォルダ |
+| `logs` | 文字列 | 任意 | 記録のフォルダ。省くと、`VESTIGIUM_LOGS_DIR`、無ければ `<project>/logs` |
 | `since` | Time \| null | 必須 | `null` は全部の期間 (CLI の `--all`) |
 | `acceptance` | 真偽 | 任意 | 既定は `false`。`since` が `null` のときと、一部だけ記録する契約があるときは使えない |
 
@@ -57,19 +57,21 @@ contract-report
 
 | 単位 | `after` | 必須 | 結果 | 失敗の理由 | 実行する所 | 目安の時間 |
 |---|---|---|---|---|---|---|
-| `manifest` | - | 必須 | `contracts:整数, injected:整数` | `manifest-missing`、`manifest-invalid`、`sampling-refused` (再試行不可) | 自分 | 0.1 秒、上限 10 秒 |
-| `logs` | `manifest` | 必須 | `files:整数, skipped:整数` | `logs-missing` (フォルダが無い。再試行不可)、`unit-limit`、子の失敗は `child-failed` | 自分 | 上限 240 秒 |
-| `log`。`key` は道筋の要約 (16 進 24 桁) | - | 必須 | `events:整数, undated:整数, malformed:整数` | `log-unreadable` (再試行可) | 自分 | 大きさによる。上限 120 秒 |
+| `manifest` | - | 必須 | `contracts:整数, injected:整数` | `manifest-missing`、`manifest-invalid`、`sampling-refused`、`script-contracts` (C++ 以外の契約があり、今の CLI でしか数えられない。どれも再試行不可) | 自分 | 0.1 秒、上限 10 秒 |
+| `logs` | `manifest` | 必須 | `files:整数, skipped:整数` | `logs-missing` (フォルダが無い)、`unit-limit` (200 を超える。どちらも再試行不可)、子の失敗は `child-failed` | 自分 | 上限 240 秒 |
+| `log`。`key` はファイルの名前の要約 (16 進 24 桁) | - | 必須 | `file:文字列, lines:整数, events:整数, undated:整数` | `log-unreadable` (再試行可) | 自分 | 大きさによる。上限 120 秒 |
 | `summary` | `logs` | 必須 | `contracts:{ id:文字列, state:"covered"\|"violated"\|"uncovered", calls:整数, violations:整数, reasons:文字列[] }[]` (最大 500) | なし | 自分 | 0.1 秒、上限 10 秒 |
 
 - 深さは 3、単位の数は最大 204。
 - `since` より前に書き終えたファイルは読まずに飛ばし、`skipped` に数える。
 - 一つの記録が読めなければ、根を `failed` にする。読めなかった分を「呼ばれていない」と数えない。
-- `log` の途中の数は仮の値で、判断に使わない。
+- `events` は契約の観測の行だけを数える。ほかの行と壊れた行は、`lines` にだけ入る。
+- 並べて読んでも、まとめは名前の順に読んだときと同じになる。
+- `reasons` は、契約ごとに新しい 3 件、1 件 300 文字まで。合わせて 128 KiB を超える分は省く。
 
 ### 応答とエラー
 
-`data` は `covered:整数, violated:整数, uncovered:整数, undated:整数, acceptance:{ criterion:文字列, met:真偽, note:文字列 }[]|null`。
+`data` は `covered:整数, violated:整数, uncovered:整数, undated:整数, acceptance:{ criterion:文字列, met:真偽, note:文字列 }[]|null`。`note` は 1000 文字まで。
 契約が破られたことは失敗ではない。拒否は共通の拒否だけである。
 
 ### 状態と受け入れケース
@@ -97,7 +99,7 @@ contract-report
 | 項目 | 内容 |
 |---|---|
 | 目的 | 人かセッションが、記録を出すコードを、決まった場所に差し込む |
-| 口 | `augur inject`。運び方は未確定 |
+| 口 | `augur chain contract.log.inject`。今の口は `augur inject` |
 | 認証と認可 | [common.md](./common.md#認証と認可)のとおり |
 | 副作用 | `apply` と `remove` は、作業ツリーのソースを書き換える。`scan` と `check` は何も変えない |
 | 使う相手 | `cli` |
@@ -110,7 +112,7 @@ contract-report
 
 ### 要求
 
-`mode:"scan"|"apply"|"check"|"remove"` (必須)、`projects:文字列[]` (必須。1〜32 件)、`rules:Name[]` (任意)、`dryRun:真偽` (任意)、
+`mode:"scan"|"apply"|"check"|"remove"` (必須)、`projects:文字列[]` (必須。作業ツリーの場所。1〜32 件、`diffBase` があれば 4 件まで)、`rules:Name[]` (任意)、`dryRun:真偽` (任意)、
 `diffBase:文字列` か `analysis:文字列` (任意。どちらか一つ)、`includeExisting:真偽` (任意)。
 
 ### チェーンの形
@@ -126,15 +128,15 @@ contract-inject
 | 単位 | `after` | 必須 | 結果 | 失敗の理由 | 実行する所 | 目安の時間 |
 |---|---|---|---|---|---|---|
 | `selection` | - | 必須 | なし。結果は子にある | 子の失敗は `child-failed` | 自分 | 上限 960 秒 |
-| `review`。`key` は project の番号 | - | 必須 | `changed:整数` | [`impact`](./common.md#共通の単位-impact) と同じ | `anatomia` の `change.review.run` | 上限 900 秒 |
-| `projects` | `selection` があれば `selection` | 必須 | `changed:整数` | 子の失敗は `child-failed` | 自分 | 上限 640 秒 |
-| `project`。`key` は project の番号 | - | 必須 | `applied:整数, pending:整数, orphaned:整数, unresolved:整数, staleModule:整数, files:RepoPath[]` | `config-invalid`、`path-refused` (外を指す。再試行不可)、`write-failed` (書けた分は残る。`effect` は `partial`。再試行可) | 自分 | 1 秒、上限 20 秒 |
+| `review`。`key` は project の番号 (0 から) | - | 必須 | `changed:整数`。宣言の無い project では聞かずに 0 | [`impact`](./common.md#共通の単位-impact) と同じ | `anatomia` の CLI `pr-review` | 上限 900 秒 |
+| `projects` | `selection` があれば `selection` | 必須 | `filesChanged:整数` | 子の失敗は `child-failed` | 自分 | 上限 640 秒 |
+| `project`。`key` は project の番号 | - | 必須 | `project:文字列, applied:整数, pending:整数, orphaned:整数, unresolved:整数, staleModule:整数, filesChanged:整数, files:RepoPath[]` (`files` は最大 500) | `config-invalid`、`script-contracts` (C++ 以外の差し込み先があり、今の CLI でしかできない。再試行不可)、`path-refused` (外を指す。再試行不可)、`write-failed` (書けた分は残る。`effect` は `partial`。再試行可) | 自分 | 1 秒、上限 20 秒 |
 
-深さは最大 5、単位の数は最大 79 (`diffBase` を使わなければ 34)。`diffBase` を使うときの `projects` は 4 件までとする。一つの project の失敗で、ほかは止めない。同じ場所への差し込みは一度だけなので、やり直してよい。
+深さは 3、単位の数は最大 34。`includeExisting` があれば `selection` は作らない。一つの project の失敗で、ほかは止めない。同じ場所への差し込みは一度だけなので、やり直してよい。
 
 ### 応答とエラー
 
-`data` は `applied:整数, pending:整数, orphaned:整数, unresolved:整数, staleModule:整数, files:整数`。ずれが見つかることは失敗ではない
+`data` は `applied:整数, pending:整数, orphaned:整数, unresolved:整数, staleModule:整数, filesChanged:整数`。ずれが見つかることは失敗ではない
 (CLI の `check --strict` では終了コード 1)。拒否は共通の拒否だけである。
 
 ### 状態と受け入れケース

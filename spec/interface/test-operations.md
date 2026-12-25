@@ -494,7 +494,7 @@ test-evidence
 | 項目 | 内容 |
 |---|---|
 | 目的 | 人かセッションが、動いているサービスの読み取りの口の時間を計る |
-| 今の口 | `augur tests latency`。`augur chain` ではまだ使えない |
+| 口 | `augur chain service.latency.measure`。今の口は `augur tests latency` |
 | 認証と認可 | [common.md](./common.md#認証と認可)のとおり。計る先には資格を送らない |
 | 副作用 | なし。計る先には、引数の無い GET だけを送る |
 | 使う相手 | `cli` |
@@ -507,7 +507,7 @@ test-evidence
 
 ### 要求
 
-`repo:文字列`、`service:文字列`、`iterations:整数` (1〜1000)、`thresholdMs:整数` (1〜600000)、`requestTimeoutMs:整数`
+`repo:文字列` (省くと今の場所)、`service:文字列`、`iterations:整数` (1〜1000)、`thresholdMs:整数` (1〜600000)、`requestTimeoutMs:整数`
 (1〜60000)。どれも任意で、既定は [tests-cli.md](./tests-cli.md) と同じ。
 
 ### チェーンの形
@@ -523,13 +523,14 @@ latency
 
 | 単位 | `after` | 必須 | 結果 | 失敗の理由 | 実行する所 | 目安の時間 |
 |---|---|---|---|---|---|---|
-| `routes` | - | 必須 | `probes:整数, skipped:整数` | `service-not-found` (再試行不可)、`unit-limit` | 自分 | 上限 960 秒 |
+| `routes` | - | 必須 | `probes:整数, skipped:整数` | `service-not-found` (決められない、場所が分からない場合も)、`catalog-invalid`、`unit-limit` (100 を超える。どれも再試行不可)、子の失敗は `child-failed` | 自分 | 上限 960 秒 |
 | `entrypoints` | - | 必須 | `entries:整数` | [`impact`](./common.md#共通の単位-impact) と同じ | `anatomia` の CLI `entrypoints` | 上限 900 秒 |
 | `probes` | `routes` | 必須 | `measured:整数` | なし | 自分 | 上限 2400 秒 |
-| `probe`。`key` は口の要約 (16 進 24 桁) | - | 任意 | `path:文字列, status:"passed"\|"failed"\|"skipped"\|"error", samples:整数, p95Us:整数, maxUs:整数, reason:文字列\|null` | なし。届かないことは `status` で返す | 計る先の HTTP | 口による。上限 600 秒 |
+| `probe`。`key` は口の要約 (16 進 24 桁) | - | 任意 | `path:文字列, status:"passed"\|"failed"\|"skipped"\|"error", samples:整数, p95Us:整数\|null, maxUs:整数\|null, reason:文字列\|null` | なし。届かないことは `status` で返す | 計る先の HTTP | 口による。上限 600 秒 |
 | `verdict` | `probes` | 必須 | `passed:整数, failed:整数, skipped:整数, error:整数` | なし | 自分 | 0.1 秒、上限 5 秒 |
 
-深さは 3、単位の数は最大 105。時間はマイクロ秒の整数で返す。
+深さは 3、単位の数は最大 105。時間はマイクロ秒の整数で返す (今の CLI と同じく、0.1 ミリ秒に丸めた値)。`routes` で除いた口は、
+`skipped` に数え、`probe` は作らない。
 
 ### 応答とエラー
 

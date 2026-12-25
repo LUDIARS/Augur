@@ -127,6 +127,53 @@ setTimeout(() => writeFileSync(${JSON.stringify(join(box.root, "finished"))}, ""
   assert.ok(!existsSync(join(box.root, "finished")));
 }));
 
+// ---- 時間の計測
+const route = (name, path, reason = `GET ${path} → ${name}()`) => ({ id: name, classes: ["http-route"], symbol: { anchor: name, name, path: "src/server.ts", line: 1 }, reasons: [reason] });
+async function serving(answer, body) {
+  const asked = [];
+  const server = createServer((incoming, response) => { asked.push(incoming.url); void answer(incoming.url, response); });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  try {
+    await inBox(async (box) => {
+      box.write("repo/excubitor.catalog.yaml", `services:\n  - code: example\n    port: ${server.address().port}\n`);
+      await body(box, asked);
+    });
+  } finally {
+    await new Promise((done) => { server.close(done); server.closeAllConnections(); });
+  }
+}
+
+await check("service.latency.measure reports each route in microseconds", () => serving((url, response) => {
+  response.statusCode = url === "/broken" ? 500 : url === "/closed" ? 401 : 200;
+  response.end("{}");
+}, async (box) => {
+  box.anatomia({ entrypoints: { entries: [route("a", "/fast"), route("b", "/broken"), route("c", "/closed"), route("d", "/items/:id")] } });
+  const measured = await call(box, "service.latency.measure", { repo: undefined, iterations: 3 });
+  assert.equal(measured.state, "succeeded", measured.errors);
+  assert.deepEqual(measured.data, { passed: 1, failed: 0, skipped: 2, error: 1 });
+  assert.deepEqual([measured.units["1.1"].result, measured.units["1.1.1"].result, measured.units["1.2"].result], [{ probes: 3, skipped: 1 }, { entries: 4 }, { measured: 1 }]);
+  const probes = Object.fromEntries(Object.values(measured.units).filter((row) => row.name === "probe").map((row) => [row.result.path, row.result]));
+  assert.ok(Number.isInteger(probes["/fast"].p95Us) && probes["/fast"].p95Us > 0 && probes["/fast"].maxUs >= probes["/fast"].p95Us);
+  assert.deepEqual([probes["/fast"].status, probes["/fast"].samples, probes["/fast"].reason], ["passed", 3, null]);
+  assert.deepEqual([probes["/broken"].status, probes["/broken"].p95Us, probes["/closed"].status], ["error", null, "skipped"]);
+
+  const other = await call(box, "service.latency.measure", { service: "nobody" });
+  assert.deepEqual([other.state, other.units["1.1"].error.kind, other.units["1.3"].status], ["failed", "service-not-found", "skipped"]);
+  const zero = await call(box, "service.latency.measure", { iterations: 0 });
+  assert.equal(zero.lines[0].code, "AUGUR_INVALID_ARGUMENT");
+}));
+
+await check("cancel stops a measurement that waits for the service", () => serving(() => {}, async (box, asked) => {
+  box.anatomia({ entrypoints: { entries: [route("a", "/slow"), route("b", "/later")] } });
+  const running = open(box, "service.latency.measure", { requestTimeoutMs: 60000 }, { waitMs: 100 });
+  while (asked.length === 0) await wait(20);
+  const at = Date.now();
+  running.child.stdin.write(cancel);
+  assert.equal(await running.ended, 0);
+  assert.ok(Date.now() - at < 5000);
+  assert.deepEqual([whole(running.lines).state, asked], ["cancelled", ["/slow"]]);
+}));
+
 // ---- 作成
 const title = (name) => `Regression: ${name}`;
 const planned = (name, extra = {}) => ({

@@ -1,6 +1,6 @@
 include("${PROJECT_SOURCE_DIR}/cmake/tree-sitter.cmake")
 augur_add_unit(contracts
-  SOURCES aggregate.cpp commands.cpp cpp_symbols.cpp events.cpp inject_command.cpp
+  SOURCES aggregate.cpp chains.cpp commands.cpp cpp_symbols.cpp events.cpp inject_command.cpp
           inject_manifest.cpp inject_project.cpp inject_source.cpp lint.cpp log_lines.cpp
           manifest.cpp operations.cpp paths.cpp project.cpp report.cpp runtime.cpp summary.cpp
   LINK augur_anatomia)
@@ -10,6 +10,12 @@ foreach(name IN ITEMS aggregate inject manifest runtime)
 endforeach()
 
 if(BUILD_TESTING)
+  find_program(AUGUR_NODE node)
+  if(AUGUR_NODE)
+    add_test(NAME contracts.chains
+      COMMAND ${AUGUR_NODE} "${PROJECT_SOURCE_DIR}/tests/contracts/chains.mjs" $<TARGET_FILE:augur>)
+    set_tests_properties(contracts.chains PROPERTIES LABELS contracts TIMEOUT 180)
+  endif()
   set(augur_root "${PROJECT_SOURCE_DIR}/..")
   # 配る雛形は C++17 で、対象リポの厳しい警告の下でも通ること
   function(augur_contract_program name)

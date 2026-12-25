@@ -28,6 +28,10 @@ public:
     ContractAccumulator(const ContractsManifest& manifest, ActiveMarkers markers,
                         ContractWindow window);
     void add(const ContractEvent& event);
+    // 同じ宣言で別に数えた分を、後に続けて足したのと同じにする
+    void append(const ContractAccumulator& later);
+    [[nodiscard]] std::size_t events() const { return events_; }
+    [[nodiscard]] std::size_t undated() const { return undated_; }
     // ContractsSummary と同じ JSON
     [[nodiscard]] zod::Json finish() const;
 
@@ -42,6 +46,8 @@ private:
         std::vector<Reason> reasons;        // 新しい順に 3 件まで
         std::optional<std::string> first_seen, last_seen;
     };
+    static void widen(Bucket& bucket, const std::optional<std::string>& seen);
+    static void keep_latest(Bucket& bucket);
     static bool newer(const Reason& left, const Reason& right);
     static void accumulate(Bucket& bucket, const ContractEvent& event, std::size_t index);
     [[nodiscard]] zod::Json summarize(const ContractEntry& contract) const;

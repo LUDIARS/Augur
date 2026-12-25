@@ -5,10 +5,14 @@
 
 namespace augur::authoring {
 
-HttpAnswer http_get(const std::string& url, std::chrono::milliseconds timeout, bool keep_body) {
+namespace {
+
+HttpAnswer get(const std::string& url, std::chrono::milliseconds timeout, bool keep_body,
+               const std::atomic<bool>* stop) {
     HttpAnswer answer;
     lapilli::http::ClientRequest request;
     request.url = url;
+    request.cancel = stop;
     request.headers = {{"accept", "*/*"}, {"accept-language", "*"}, {"sec-fetch-mode", "cors"}};
     request.user_agent = "node";
     request.redirect = lapilli::http::RedirectMode::follow;
@@ -30,6 +34,18 @@ HttpAnswer http_get(const std::string& url, std::chrono::milliseconds timeout, b
                        : answer.status ? "terminated"
                                        : "fetch failed";
     return answer;
+}
+
+} // namespace
+
+HttpAnswer http_get(const std::string& url, std::chrono::milliseconds timeout, bool keep_body) {
+    return get(url, timeout, keep_body, nullptr);
+}
+
+HttpGet http_get_until(const std::atomic<bool>* stop) {
+    return [stop](const std::string& url, std::chrono::milliseconds timeout, bool keep_body) {
+        return get(url, timeout, keep_body, stop);
+    };
 }
 
 } // namespace augur::authoring
