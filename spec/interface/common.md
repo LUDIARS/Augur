@@ -72,8 +72,8 @@ HTTP をほかの利用者やほかの端末に開かない。サービスの資
 
 | 項目 | 内容 |
 |---|---|
-| 実行する所 | `anatomia` の `change.review.run` (`impactDepth` を付ける)。Anatomia の木がこの単位の下に入る |
-| 結果 | `changed:整数, impacted:整数, truncated:真偽` |
+| 実行する所 | `anatomia` の CLI `pr-review` (`--caller-depth` を付ける)。Anatomia がチェーンで答えるようになったら、`change.review.run` に替えて、その木をこの単位の下に入れる |
+| 結果 | `changed:整数, impacted:整数` |
 | 失敗の理由 | `anatomia-unavailable` (入っていない。再試行不可)、`anatomia-failed` (再試行可)、`anatomia-bad-output` (再試行不可) |
 | 目安の時間 | リポジトリの大きさによる。上限 900 秒 |
 | 単位の数 | Anatomia の分は最大 11。`unitLimit` は 16 を渡す |

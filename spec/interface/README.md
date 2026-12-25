@@ -23,11 +23,13 @@ Augur の外から呼ばれる口の全部を載せる。書き方は AIFormat �
 
 ## 表の読み方
 
-- `チェーン (運び方は未確定)` は、Anatomia、LLM、子プロセス、大きな記録、ほかのサービスを待つので、これからチェーンにする
+- `チェーン` は、[`augur chain <名前>`](./chain-cli.md) で途中の状態を受け取れる口を示す。表の「口」に書いた今の CLI は、
+  これまでどおり終わってから答える。
+- `チェーン (これから)` は、Anatomia、LLM、子プロセス、大きな記録、ほかのサービスを待つので、これからチェーンにする
   口を示す。まだ実装していない。今は、終わるまで答えない。
 - `waitMs` と `timeoutMs` は、これからの宣言である。今は、多くの口に時間の上限が無い。`単発` の 1000 も目標とする。
 - `見つからない` は、公開のリポジトリの中に呼ぶ所が無いことを示す (2026-12-25 に確認)。非公開のリポジトリは見ていない。
-- どの口も、既定では Node 版が動く (`bin/native.json` の `commands` が空)。HTTP は Node 版だけが持つ。
+- どの口も、既定では Node 版が動く (`bin/native.json` に載せたのは、C++ 版にしかない `chain` だけ)。HTTP は Node 版だけが持つ。
 
 ## CLI (31)
 
@@ -35,33 +37,33 @@ Augur の外から呼ばれる口の全部を載せる。書き方は AIFormat �
 |---|---|---|---|---|---|
 | [`plan.create`](./cli.md#options) | `augur plan` | 単発 | 1000 / - | なし | `anatomia`、`cli` |
 | [`review-plan.create`](./review-plan-cli.md#command) | `augur review-plan` | 単発 | 1000 / - | なし | `revisor` |
-| [`contract.log.inject`](./contract-operations.md#contractloginject) | `augur inject scan` | チェーン (運び方は未確定) | 1000 / 1800000 | なし | `cli` |
-| [`contract.log.inject`](./contract-operations.md#contractloginject) | `augur inject apply` | チェーン (運び方は未確定) | 1000 / 1800000 | あり | `cli` |
-| [`contract.log.inject`](./contract-operations.md#contractloginject) | `augur inject check` | チェーン (運び方は未確定) | 1000 / 1800000 | なし | `cli` |
-| [`contract.log.inject`](./contract-operations.md#contractloginject) | `augur inject remove` | チェーン (運び方は未確定) | 1000 / 1800000 | あり | `cli` |
+| [`contract.log.inject`](./contract-operations.md#contractloginject) | `augur inject scan` | チェーン (これから) | 1000 / 1800000 | なし | `cli` |
+| [`contract.log.inject`](./contract-operations.md#contractloginject) | `augur inject apply` | チェーン (これから) | 1000 / 1800000 | あり | `cli` |
+| [`contract.log.inject`](./contract-operations.md#contractloginject) | `augur inject check` | チェーン (これから) | 1000 / 1800000 | なし | `cli` |
+| [`contract.log.inject`](./contract-operations.md#contractloginject) | `augur inject remove` | チェーン (これから) | 1000 / 1800000 | あり | `cli` |
 | [`contract.lint`](./inject-cli.md#augur-contracts-lint) | `augur contracts lint` | 単発 | 1000 / - | なし | `cli` |
-| [`contract.report.read`](./contract-operations.md#contractreportread) | `augur contracts report` | チェーン (運び方は未確定) | 1000 / 300000 | なし | `concordia`、`cli` |
+| [`contract.report.read`](./contract-operations.md#contractreportread) | `augur contracts report` | チェーン (これから) | 1000 / 300000 | なし | `concordia`、`cli` |
 | [`contract.runtime.sync`](./inject-cli.md#augur-contracts-runtime) | `augur contracts runtime sync` | 単発 | 1000 / - | あり | `cli` |
 | [`contract.runtime.check`](./inject-cli.md#augur-contracts-runtime) | `augur contracts runtime check` | 単発 | 1000 / - | なし | `cli` |
 | [`test.list`](./tests-cli.md#コマンド) | `augur tests list` | 単発 | 1000 / - | なし | `concordia`、`cli` |
 | [`test.show`](./tests-cli.md#コマンド) | `augur tests show` | 単発 | 1000 / - | なし | `cli` |
 | [`test.register`](./tests-cli.md#コマンド) | `augur tests register` | 単発 | 1000 / - | あり | `cli` |
 | [`test.lint`](./tests-cli.md#コマンド) | `augur tests lint` | 単発 | 1000 / - | なし | `cli` |
-| [`test.plan.create`](./test-operations.md#testplancreate) | `augur tests plan` | チェーン (運び方は未確定) | 1000 / 1200000 | あり | `cli`、AI の host |
-| [`test.author.run`](./test-operations.md#testauthorrun) | `augur tests author` | チェーン (運び方は未確定) | 1000 / 7200000 | あり | `cli`、AI の host |
-| [`test.run`](./test-operations.md#testrun) | `augur tests run` | チェーン (運び方は未確定) | 1000 / 14400000 | あり | `revisor`、`concordia`、`cli` |
-| [`test.execution.plan`](./test-operations.md#testexecutionplan) | `augur tests exec-plan` | チェーン (運び方は未確定) | 1000 / 1200000 | なし | `revisor` |
+| [`test.plan.create`](./test-operations.md#testplancreate) | `augur tests plan` | チェーン (これから) | 1000 / 1200000 | あり | `cli`、AI の host |
+| [`test.author.run`](./test-operations.md#testauthorrun) | `augur tests author` | チェーン (これから) | 1000 / 7200000 | あり | `cli`、AI の host |
+| [`test.run`](./test-operations.md#testrun) | `augur tests run` | チェーン | 1000 / 14400000 | あり | `revisor`、`concordia`、`cli` |
+| [`test.execution.plan`](./test-operations.md#testexecutionplan) | `augur tests exec-plan` | チェーン | 1000 / 1200000 | なし | `revisor` |
 | [`test.execution.ingest`](./execution-plan.md) | `augur tests ingest` | 単発 | 1000 / - | なし | `revisor` |
 | [`test.execution.seal`](./execution-plan.md) | `augur tests seal` | 単発 | 1000 / - | あり | `revisor` |
 | [`test.report.read`](./tests-cli.md#コマンド) | `augur tests report` | 単発 | 1000 / - | なし | `cli` |
 | [`test.verdict.write`](./tests-cli.md#コマンド) | `augur tests verdict` | 単発 | 1000 / - | あり | `cli` |
-| [`test.flag.send`](./test-operations.md#testflagsend) | `augur tests flag` | チェーン (運び方は未確定) | 1000 / 120000 | あり | `cli`、AI の host |
-| [`test.evidence.publish`](./test-operations.md#testevidencepublish) | `augur tests evidence` | チェーン (運び方は未確定) | 1000 / 900000 | あり | `cli` |
+| [`test.flag.send`](./test-operations.md#testflagsend) | `augur tests flag` | チェーン (これから) | 1000 / 120000 | あり | `cli`、AI の host |
+| [`test.evidence.publish`](./test-operations.md#testevidencepublish) | `augur tests evidence` | チェーン (これから) | 1000 / 900000 | あり | `cli` |
 | [`test.run.list`](./tests-cli.md#コマンド) | `augur tests runs` | 単発 | 1000 / - | なし | `cli` |
 | [`test.retire.sweep`](./tests-cli.md#コマンド) | `augur tests sweep` | 単発 | 1000 / - | あり (`--apply`) | `cli` |
 | [`test.retire.revive`](./tests-cli.md#コマンド) | `augur tests revive` | 単発 | 1000 / - | あり | `cli` |
 | [`test.retire.prune`](./tests-cli.md#コマンド) | `augur tests prune` | 単発 | 1000 / - | あり (`--apply`) | `cli` |
-| [`service.latency.measure`](./test-operations.md#servicelatencymeasure) | `augur tests latency` | チェーン (運び方は未確定) | 1000 / 3600000 | なし | `cli` |
+| [`service.latency.measure`](./test-operations.md#servicelatencymeasure) | `augur tests latency` | チェーン (これから) | 1000 / 3600000 | なし | `cli` |
 | [`server.start`](./http-api.md#overview) | `augur serve` | 単発 | 1000 / - | 常駐を始める | `cli` |
 | [`mcp.start`](./tests-api.md#3-mcp-augur-mcp) | `augur mcp` | 単発 | 1000 / - | 標準入出力で動き続ける | AI の host |
 
@@ -75,15 +77,15 @@ Augur の外から呼ばれる口の全部を載せる。書き方は AIFormat �
 | [`plan.create`](./http-api.md#create-plan) | `POST /v1/plans` | 単発 | 1000 / - | なし | 見つからない |
 | [`test.list`](./tests-api.md#2-http-augur-serve) | `GET /v1/tests` | 単発 | 1000 / - | なし | 見つからない |
 | [`test.catalog.read`](./tests-api.md#2-http-augur-serve) | `GET /v1/tests/catalog` | 単発 | 1000 / - | なし | 見つからない |
-| [`test.plan.create`](./test-operations.md#testplancreate) | `POST /v1/tests/plans` | チェーン (運び方は未確定) | 1000 / 1200000 | あり | 見つからない |
+| [`test.plan.create`](./test-operations.md#testplancreate) | `POST /v1/tests/plans` | チェーン (これから) | 1000 / 1200000 | あり | 見つからない |
 | [`test.plan.read`](./tests-api.md#2-http-augur-serve) | `GET /v1/tests/plans/:planId` | 単発 | 1000 / - | なし | 見つからない |
-| [`test.author.run`](./test-operations.md#testauthorrun) | `POST /v1/tests/plans/:planId/author` | チェーン (運び方は未確定) | 1000 / 7200000 | あり | 見つからない |
-| [`test.run`](./test-operations.md#testrun) | `POST /v1/tests/runs` | チェーン (運び方は未確定) | 1000 / 14400000 | あり | 見つからない |
+| [`test.author.run`](./test-operations.md#testauthorrun) | `POST /v1/tests/plans/:planId/author` | チェーン (これから) | 1000 / 7200000 | あり | 見つからない |
+| [`test.run`](./test-operations.md#testrun) | `POST /v1/tests/runs` | チェーン (これから) | 1000 / 14400000 | あり | 見つからない |
 | [`test.run.list`](./tests-api.md#2-http-augur-serve) | `GET /v1/tests/runs` | 単発 | 1000 / - | なし | 見つからない |
 | [`test.run.read`](./tests-api.md#2-http-augur-serve) | `GET /v1/tests/runs/:runId` | 単発 | 1000 / - | なし | 見つからない |
 | [`test.report.read`](./tests-api.md#2-http-augur-serve) | `GET /v1/tests/runs/:runId/report` | 単発 | 1000 / - | なし | 見つからない |
 | [`test.verdict.write`](./tests-api.md#2-http-augur-serve) | `POST /v1/tests/runs/:runId/verdict` | 単発 | 1000 / - | あり | 見つからない |
-| [`test.flag.send`](./test-operations.md#testflagsend) | `POST /v1/tests/runs/:runId/flag` | チェーン (運び方は未確定) | 1000 / 120000 | あり | 見つからない |
+| [`test.flag.send`](./test-operations.md#testflagsend) | `POST /v1/tests/runs/:runId/flag` | チェーン (これから) | 1000 / 120000 | あり | 見つからない |
 | [`test.show`](./tests-api.md#2-http-augur-serve) | `GET /v1/tests/:testId` | 単発 | 1000 / - | なし | 見つからない |
 
 ## MCP (11)
@@ -92,12 +94,12 @@ Augur の外から呼ばれる口の全部を載せる。書き方は AIFormat �
 |---|---|---|---|---|---|
 | [`test.catalog.read`](./tests-api.md#3-mcp-augur-mcp) | `augur_tests_catalog` | 単発 | 1000 / - | なし | AI の host |
 | [`test.list`](./tests-api.md#3-mcp-augur-mcp) | `augur_tests_list` | 単発 | 1000 / - | なし | AI の host |
-| [`test.plan.create`](./test-operations.md#testplancreate) | `augur_tests_plan` | チェーン (運び方は未確定) | 1000 / 1200000 | あり | AI の host |
+| [`test.plan.create`](./test-operations.md#testplancreate) | `augur_tests_plan` | チェーン (これから) | 1000 / 1200000 | あり | AI の host |
 | [`test.register-from-plan`](./tests-api.md#3-mcp-augur-mcp) | `augur_tests_register_from_plan` | 単発 | 1000 / - | あり | AI の host |
-| [`test.author.run`](./test-operations.md#testauthorrun) | `augur_tests_author` | チェーン (運び方は未確定) | 1000 / 7200000 | あり | AI の host |
-| [`test.run`](./test-operations.md#testrun) | `augur_tests_run` | チェーン (運び方は未確定) | 1000 / 14400000 | あり | AI の host |
+| [`test.author.run`](./test-operations.md#testauthorrun) | `augur_tests_author` | チェーン (これから) | 1000 / 7200000 | あり | AI の host |
+| [`test.run`](./test-operations.md#testrun) | `augur_tests_run` | チェーン (これから) | 1000 / 14400000 | あり | AI の host |
 | [`test.report.read`](./tests-api.md#3-mcp-augur-mcp) | `augur_tests_report` | 単発 | 1000 / - | なし | AI の host |
 | [`test.verdict.write`](./tests-api.md#3-mcp-augur-mcp) | `augur_tests_verdict` | 単発 | 1000 / - | あり | AI の host |
-| [`test.flag.send`](./test-operations.md#testflagsend) | `augur_tests_flag` | チェーン (運び方は未確定) | 1000 / 120000 | あり | AI の host |
+| [`test.flag.send`](./test-operations.md#testflagsend) | `augur_tests_flag` | チェーン (これから) | 1000 / 120000 | あり | AI の host |
 | [`test.run.list`](./tests-api.md#3-mcp-augur-mcp) | `augur_tests_runs` | 単発 | 1000 / - | なし | AI の host |
 | [`test.catalog.read`](./tests-api.md#3-mcp-augur-mcp) | resource `augur://tests/<repository>/catalog` | 単発 | 1000 / - | なし | AI の host |

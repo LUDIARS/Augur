@@ -130,11 +130,12 @@ BusOutput run_on_bus(const BusConfig& bus, const BusInput& input) {
     spec.max_stderr = 1U << 20U;
     spec.stderr_tail_only = true;
 
-    process::Result result = process::run(spec);
+    process::Result result = process::run(spec, input.stop);
     if (result.spawn_error && result.spawn_error->errno_name == "ENOEXEC")
-        if (const auto shell = through_shell(spec)) result = process::run(*shell);
+        if (const auto shell = through_shell(spec)) result = process::run(*shell, input.stop);
 
     output.timed_out = result.timed_out;
+    output.stopped = result.cancelled;
     output.output_limit = result.output_overflow;
     output.out = lapilli::text::sanitize_utf8(result.out);
     output.err = lapilli::text::sanitize_utf8(result.err);

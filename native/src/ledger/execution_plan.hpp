@@ -7,6 +7,7 @@
 #include "ledger/execution.hpp"
 #include "ledger/registry.hpp"
 #include "ledger/run_store.hpp"
+#include "support/steps.hpp"
 
 #include <optional>
 #include <set>
@@ -35,7 +36,8 @@ struct ExecPlanInput {
 // 選ばれたテストが 0 件なら空 (Node 版の EmptyBundleError)
 Contracted<std::optional<ExecutionPlan>> build_execution_plan(const ExecPlanInput& input,
                                                               const AugurConfig& config,
-                                                              const RunStore& store);
+                                                              const RunStore& store,
+                                                              const Step& root = Step());
 
 // 計画から executionPlanId・createdAt・planDigest を除いたものの digest
 std::string plan_digest_of(zod::Json plan);

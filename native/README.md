@@ -2,7 +2,7 @@
 
 Augur の C++ 版。計画は [spec/plan/2026-12-23-cpp-migration.md](../spec/plan/2026-12-23-cpp-migration.md)、保つべき約束は
 [spec/plan/2026-12-23-cpp-migration-contracts.md](../spec/plan/2026-12-23-cpp-migration-contracts.md)。
-呼び出し側は今も `node bin/augur.mjs` を呼ぶ。`bin/native.json` に載せたコマンドだけが、この版で動く (今は空)。
+呼び出し側は今も `node bin/augur.mjs` を呼ぶ。`bin/native.json` に載せたコマンドだけが、この版で動く (今は、この版にしかない `chain` だけ)。
 
 ## ビルドと試験
 

@@ -170,29 +170,39 @@ Anatomia Anatomia::locate(const std::string& home) {
 
 Expected<Json> Anatomia::run(const std::vector<std::string>& arguments) const {
     const std::string cli = resolve_path(directory, "bin/anatomia.mjs");
-    if (!file_exists(cli)) return Unexpected(failed("Anatomia CLI not found: " + cli));
+    if (!file_exists(cli))
+        return Unexpected(
+            because(failed("Anatomia CLI not found: " + cli), "anatomia-unavailable"));
     lapilli::process::Spec spec;
     spec.argv = {"node", cli};
     spec.argv.insert(spec.argv.end(), arguments.begin(), arguments.end());
     spec.timeout = timeout;
     spec.max_stdout = 512U << 20U;
     spec.stderr_tail_only = true;
-    const auto result = lapilli::process::run(spec);
+    const auto result = lapilli::process::run(spec, stop);
+    if (result.cancelled) return Unexpected(stopped_error());
     if (result.spawn_error)
-        return Unexpected(failed("Anatomia failed to start: " + result.spawn_error->message));
+        return Unexpected(
+            because(failed("Anatomia failed to start: " + result.spawn_error->message),
+                    "anatomia-unavailable"));
     if (result.timed_out)
         return Unexpected(
-            failed("Anatomia timed out after " + std::to_string(timeout.count()) + "ms"));
-    if (result.output_overflow) return Unexpected(failed("Anatomia output is too large"));
+            because(failed("Anatomia timed out after " + std::to_string(timeout.count()) + "ms"),
+                    "anatomia-failed", true));
+    if (result.output_overflow)
+        return Unexpected(because(failed("Anatomia output is too large"), "anatomia-bad-output"));
     if (result.exit_code != 0) {
         const std::string code =
             result.signal != 0 ? "by signal" : std::to_string(result.exit_code);
-        return Unexpected(failed("Anatomia exited " + code + ": " +
-                                 tail(lapilli::text::sanitize_utf8(result.err))));
+        return Unexpected(because(failed("Anatomia exited " + code + ": " +
+                                         tail(lapilli::text::sanitize_utf8(result.err))),
+                                  "anatomia-failed", true));
     }
     std::string why;
     auto value = js_parse(lapilli::text::sanitize_utf8(result.out), &why);
-    if (!value) return Unexpected(failed("Anatomia returned invalid JSON: " + why));
+    if (!value)
+        return Unexpected(
+            because(failed("Anatomia returned invalid JSON: " + why), "anatomia-bad-output"));
     return std::move(*value);
 }
 
@@ -275,10 +285,15 @@ Expected<std::vector<std::string>> Anatomia::collect_callers(
     return std::vector<std::string>(impacted.begin(), impacted.end());
 }
 
-Expected<PrImpact> analyze_pr(const Anatomia& anatomia, const std::string& repo_path,
-                              const std::optional<std::string>& base, int caller_depth) {
+Expected<PrImpact> analyze_pr(Anatomia anatomia, const std::string& repo_path,
+                              const std::optional<std::string>& base, int caller_depth,
+                              const Step& parent) {
+    anatomia.stop = parent.stop();
+    Step step = parent.begin({.name = "impact"});
     PrImpact impact;
-    AUGUR_TRY(impact.analysis, anatomia.pr_review(repo_path, base, caller_depth));
+    // 形の合わない答えは、頼み方を変えても直らない
+    AUGUR_TRY(impact.analysis, step.guard(because(anatomia.pr_review(repo_path, base, caller_depth),
+                                                  "anatomia-bad-output")));
     impact.changed_anchors = changed_anchors(impact.analysis);
     const auto reported = reported_callers(impact.analysis, caller_depth);
     StringSet impacted;
@@ -291,10 +306,13 @@ Expected<PrImpact> analyze_pr(const Anatomia& anatomia, const std::string& repo_
             impacted.insert(known->second.begin(), known->second.end());
     }
     AUGUR_TRY(const std::vector<std::string> asked,
-              anatomia.collect_callers(repo_path, unknown, caller_depth));
+              step.guard(because(anatomia.collect_callers(repo_path, unknown, caller_depth),
+                                 "anatomia-bad-output")));
     impacted.insert(asked.begin(), asked.end());
     for (const std::string& anchor : impact.changed_anchors) impacted.erase(anchor);
     impact.impacted_anchors.assign(impacted.begin(), impacted.end());
+    step.done(
+        {{"changed", impact.changed_anchors.size()}, {"impacted", impact.impacted_anchors.size()}});
     return impact;
 }
 

@@ -21,7 +21,7 @@ status: planned
 | [`test.evidence.publish`](#testevidencepublish) | 結果を Praeforma の証拠として登録する | CLI `tests evidence` |
 | [`service.latency.measure`](#servicelatencymeasure) | 動いているサービスの応答の時間を計る | CLI `tests latency` |
 
-どれも、HTTP、CLI、MCP で運ぶ形は未確定である。一覧を読むだけの操作と、台帳の書き換えは単発のままとする。
+運び方は [`augur chain`](./chain-cli.md) で、今使えるのは同書の「使える操作」にあるもの。HTTP と MCP では運ばない。一覧を読むだけの操作と、台帳の書き換えは単発のままとする。
 
 ## test.plan.create
 
@@ -30,7 +30,7 @@ status: planned
 | 項目 | 内容 |
 |---|---|
 | 目的 | セッションか Revisor が、PR か障害に足りない試験を知る |
-| 口 | `augur tests plan`。運び方は未確定 |
+| 今の口 | `augur tests plan`。`augur chain` ではまだ使えない |
 | 認証と認可 | [common.md](./common.md#認証と認可)のとおり |
 | 副作用 | 計画を Augur の保存場所に一件足す。リポジトリは変えない |
 | 使う相手 | `cli`、AI の host |
@@ -102,7 +102,7 @@ test-plan
 | 項目 | 内容 |
 |---|---|
 | 目的 | セッションが、計画の試験を書かせ、直す前の版で落ちることを確かめる |
-| 口 | `augur tests author`。運び方は未確定 |
+| 今の口 | `augur tests author`。`augur chain` ではまだ使えない |
 | 認証と認可 | [common.md](./common.md#認証と認可)のとおり |
 | 副作用 | 試験のファイルと台帳を作業ツリーに書く。`session` では何も書かない |
 | 使う相手 | `cli`、AI の host |
@@ -179,7 +179,7 @@ test-author
 | 項目 | 内容 |
 |---|---|
 | 目的 | Revisor、Concordia、セッションが、試験の束を動かして結果を受け取る |
-| 口 | `augur tests run`。運び方は未確定 |
+| 口 | `augur chain test.run`。今の口は `augur tests run` |
 | 認証と認可 | [common.md](./common.md#認証と認可)のとおり |
 | 副作用 | 実行の記録を一件足す。`forRevisor` でなければ、台帳の回数と状態も変える。動かす試験そのものの副作用は、試験による |
 | 使う相手 | `revisor`、`concordia`、`cli`、AI の host |
@@ -215,23 +215,26 @@ test-run
 
 | 単位 | `after` | 必須 | 結果 | 失敗の理由 | 実行する所 | 目安の時間 |
 |---|---|---|---|---|---|---|
-| `select` | - | 必須 | `tests:整数, reason:文字列, cachedRun:RunId\|null` | `bundle-empty` (再試行不可)、`needs-plan` (前提か後始末を持つ試験がある。`test.execution.plan` を使う。再試行不可)、子の失敗は `child-failed` | 自分 | 0.1 秒、上限 960 秒 |
+| `select` | - | 必須 | `tests:整数, reason:文字列 (束), cachedRun:RunId\|null` | `bundle-empty` (再試行不可)、`needs-plan` (前提か後始末を持つ試験がある。`test.execution.plan` を使う。再試行不可)、子の失敗は `child-failed` | 自分 | 0.1 秒、上限 960 秒 |
 | `impact` | - | 必須 | [共通の単位](./common.md#共通の単位-impact) | 同左 | `anatomia` | 上限 900 秒 |
 | `execute` | `select` | 必須 | `calls:整数` | `unit-limit` (128 を超える) | 自分 | 子による。上限 13200 秒。残りの `call` は始めずに `skipped` とする |
-| `call`。`key` は runner の名前と番号 | - | 任意 | `runner:Name, total:整数, passed:整数, failed:整数, skipped:整数, error:整数, durationMs:整数` | `runner-unavailable`、`bus-failed` (再試行可)、`output-limit` (再試行不可)。上限を超えたら `timed_out` | 子プロセス (`bus` による) | 試験による。上限は `.augur/tests.config.json` の `timeoutMs` (既定 600 秒) |
+| `call`。`key` は runner の名前と番号 | - | 任意 | `runner:Name, total:整数, passed:整数, failed:整数, skipped:整数, error:整数, durationMs:整数` | `runner-unavailable`、`bus-failed` (再試行可)、`output-limit`、`time-limit` (上限を超えた。再試行不可)。失敗した `call` の `effect` は `unknown` | 子プロセス (`bus` による) | 試験による。上限は `.augur/tests.config.json` の `timeoutMs` (既定 600 秒) |
 | `record` | `execute` | 必須 | `runId:RunId, status:"passed"\|"failed"\|"error", failures:{ testId:TestId, message:文字列 }[]` | `write-failed` (再試行可) | 自分 | 0.1 秒、上限 30 秒 |
 | `registry` | `record` | 任意 | `promoted:整数, retired:整数` | `registry-changed` (ほかが先に変えた。再試行可)、`write-failed` | 自分 | 0.1 秒、上限 30 秒 |
 
 - 深さは最大 5、単位の数は最大 149 (根 1、段 4、起動 128、Anatomia 16)。呼ぶ側の単位の深さは 4 までとする。
 - 試験が落ちることは、単位の失敗ではない。`call` は `succeeded` で、数に出る。
-- 起動そのものに失敗した `call` の試験は、`error` として記録に入れ、残りの起動は続ける。
+- 起動そのものに失敗した `call` の試験は、今の CLI と同じ数え方で記録に入れ、残りの起動は続ける。
+- `failures` は、合わせて 48 KiB を超える分を省く。全部は実行の記録から読む。
+- 台帳の更新 (`registry`) は記録の後に行い、失敗しても根は `succeeded` のままにする。今の CLI は先に台帳を更新し、
+  失敗したら記録も残さない。
 - `cachedRun` があれば、`execute` から後を作らずに終える。
 - `call` の結果は確定なので、最初に落ちた時点で、呼ぶ側が取り消してもよい。
 
 ### 応答とエラー
 
-`data` は `runId:RunId, status:"passed"|"failed"|"error", total:整数, passed:整数, failed:整数, skipped:整数, error:整数, cached:真偽`。
-試験が落ちても根は `succeeded` とする。合否は `status` で見る。
+`data` は `runId:RunId|null, status:"passed"|"failed"|"error"|"empty", total:整数, passed:整数, failed:整数, skipped:整数, error:整数, cached:真偽`。
+試験が落ちても根は `succeeded` とする。合否は `status` で見る。`empty` は `forRevisor` で束が空だったときだけで、`runId` は `null`。
 
 | `code` | `retryable` | 条件 | 復旧 |
 |---|---|---|---|
@@ -246,9 +249,9 @@ test-run
 | `cached` で、同じ HEAD の記録がある | 1 秒以内に `succeeded`、`cached` が真 |
 | 3 つの runner、合わせて 5 分 | 1 秒で `pending`。runner が一つ終わるごとに push が届く |
 | 2 つ目の runner を起動できない | その `call` は `failed`。1 つ目と 3 つ目の結果は残り、`status` は `error` か `failed` |
-| 束が空 | `select` が `bundle-empty`、根は `failed`。`forRevisor` では `succeeded` で、`total` が 0 |
+| 束が空 | `select` が `bundle-empty`、根は `failed`。`forRevisor` では `succeeded` で、`status` が `empty`、`total` が 0 |
 | 途中で取り消す | 動いているプロセスが子孫ごと止まり、記録は作らない |
-| 途中で再起動する | 動いていた `call` は `interrupted` で `failed`、`effect` は `unknown`。自動では動かし直さない |
+| Augur が途中で落ちる | 終端の行が無いので、起動した側がこの単位を `interrupted` で `failed`、`effect` を `unknown` とする。自動では動かし直さない |
 | 台帳をほかが同時に変えた | 根は `succeeded`、`registry` だけが `failed` |
 
 ### 切り替え
@@ -267,7 +270,7 @@ test-run
 | 項目 | 内容 |
 |---|---|
 | 目的 | Revisor が、動かす順序と前提を決めた計画を受け取る |
-| 口 | `augur tests exec-plan`。運び方は未確定 |
+| 口 | `augur chain test.execution.plan`。今の口は `augur tests exec-plan` |
 | 認証と認可 | [common.md](./common.md#認証と認可)のとおり |
 | 副作用 | なし |
 | 使う相手 | `revisor` |
@@ -280,36 +283,54 @@ test-run
 
 ### 要求
 
-[execution-plan.md](./execution-plan.md) の `exec-plan` の引数と同じとする。
+[execution-plan.md](./execution-plan.md) の `exec-plan` の引数と同じ意味とし、ファイルの場所ではなく中身を渡す。
+
+| 項目 | 型 | 必須 | 今の引数 |
+|---|---|---|---|
+| `repo` | 文字列 | 必須 | `--repo` |
+| `bundles` | Bundle[] (1 件以上) | 必須 | `--bundle` |
+| `subject` | map | 必須 | `--subject` の中身 |
+| `policy`、`baseConfig` | map | 任意 | `--policy`、`--base-config` の中身 |
+| `baseLedger` | map[] | 任意 | `--base-ledger` の各行 |
+| `changedAnchors`、`changedPaths` | 文字列[] | 任意 | `--changed-anchors`、`--changed-paths` の中身 |
+| `bus` | Name | 任意 | `--bus` |
+| `out` | 文字列 | 任意 | 計画を書くファイル。省くと `data.plan` で返す |
+
+一行目は 1 MiB までで、小数を使えない。それを超える `baseLedger` は、今の口で渡す。
 
 ### チェーンの形
 
 ```text
 execution-plan
 ├─ select                 束を選ぶ
-│  └─ impact              (pr の束があり、変わった関数を渡されていないときだけ)
+│  └─ impact × pr の束の数
 └─ order   after select   前提と後始末を並べ、計画を作る
 ```
 
 | 単位 | `after` | 必須 | 結果 | 失敗の理由 | 実行する所 | 目安の時間 |
 |---|---|---|---|---|---|---|
-| `select` | - | 必須 | `tests:整数, blocking:整数` | `bundle-empty` (再試行不可)、子の失敗は `child-failed` | 自分 | 0.1 秒、上限 960 秒 |
+| `select` | - | 必須 | `tests:整数` | `bundle-empty` (再試行不可)、子の失敗は `child-failed` | 自分 | 0.1 秒、上限 960 秒 |
 | `impact` | - | 必須 | [共通の単位](./common.md#共通の単位-impact) | 同左 | `anatomia` | 上限 900 秒 |
-| `order` | `select` | 必須 | `plan:map`。形は [execution-plan.md](./execution-plan.md) の `ExecutionPlan` | `cycle`、`ledger-invalid` (再試行不可) | 自分 | 0.1 秒、上限 30 秒 |
+| `order` | `select` | 必須 | `nodes:整数` | [execution-plan.md](./execution-plan.md) §8 の符号の `_` を `-` に替えたもの (`plan-cycle`、`ledger-invalid` など。再試行不可) | 自分 | 0.1 秒、上限 30 秒 |
 
-深さは最大 5、単位の数は最大 19。計画が 900 KiB を超えるときは、`plan` を省いてファイルの場所を返す。
+深さは最大 3、単位の数は `pr` の束の数に 3 を足したもの。
 
 ### 応答とエラー
 
-`data` は `nodes:整数, planHash:文字列`。終了コードと `error.code` の対応は [execution-plan.md](./execution-plan.md) §2 が正本である。
+`data` は `executionPlanId:Id, nodes:整数, planDigest:文字列` と、`plan:文字列` か `planFile:文字列`。
+
+- 計画には小数 (過去に通った割合) が入り、封筒の値にはできない。`plan` は、計画の JSON をそのまま文字列にしたものとする。
+- `plan` は 128 KiB まで。超えたら根を `plan-too-large` で `failed` にする。`out` を渡すと、大きさによらずファイルに書く。
+- `out` に書けなければ、根を `write-failed` (再試行可) で `failed` にする。
+- `subject.prHeadSha` が HEAD と違えば、始めずに `AUGUR_HEAD_MISMATCH` で拒否する。
 
 ### 状態と受け入れケース
 
 | 入力・状況 | 期待結果 |
 |---|---|
-| 変わった関数を渡す | Anatomia を呼ばず、1 秒以内に `succeeded` |
+| `pr` の束が無い | Anatomia を呼ばず、1 秒以内に `succeeded` |
 | `pr` の束だけを渡す | 1 秒で `pending`、Anatomia の後に push で終わる |
-| 前提が輪になっている | `order` が `cycle`、根は `failed` |
+| 前提が輪になっている | 台帳の検査で `AUGUR_REPOSITORY_INVALID`。計画の途中で見つかれば `order` が `plan-cycle` で、根は `failed` |
 
 ### 切り替え
 
@@ -327,7 +348,7 @@ execution-plan
 | 項目 | 内容 |
 |---|---|
 | 目的 | 判断した人の結論を、Revisor の PR に保証として届ける |
-| 口 | `augur tests flag`。運び方は未確定 |
+| 今の口 | `augur tests flag`。`augur chain` ではまだ使えない |
 | 認証と認可 | [common.md](./common.md#認証と認可)のとおり。Revisor の側の資格は [revisor-verification.md](./revisor-verification.md) |
 | 副作用 | Revisor の PR に保証が一件付き、実行の記録に届けた印が付く |
 | 使う相手 | `cli`、AI の host |
@@ -390,7 +411,7 @@ test-flag
 | 項目 | 内容 |
 |---|---|
 | 目的 | 試験の結果を、Praeforma のシナリオの証拠として登録する |
-| 口 | `augur tests evidence`。運び方は未確定 |
+| 今の口 | `augur tests evidence`。`augur chain` ではまだ使えない |
 | 認証と認可 | [common.md](./common.md#認証と認可)のとおり。Praeforma の側の決まりは [praeforma-evidence.md](./praeforma-evidence.md) |
 | 副作用 | Praeforma に証拠が増え、実行の記録に登録の印が残る。`dryRun` ではどちらも変えない |
 | 使う相手 | `cli` |
@@ -457,7 +478,7 @@ test-evidence
 | 項目 | 内容 |
 |---|---|
 | 目的 | 人かセッションが、動いているサービスの読み取りの口の時間を計る |
-| 口 | `augur tests latency`。運び方は未確定 |
+| 今の口 | `augur tests latency`。`augur chain` ではまだ使えない |
 | 認証と認可 | [common.md](./common.md#認証と認可)のとおり。計る先には資格を送らない |
 | 副作用 | なし。計る先には、引数の無い GET だけを送る |
 | 使う相手 | `cli` |

@@ -189,15 +189,16 @@ Expected<Json> catalog(const AugurConfig& config, const std::string& repo_path) 
                 {"domains", domains}};
 }
 
-Expected<RunRecord> run(const AugurConfig& config, const RunInput& input) {
+Expected<RunRecord> run(const AugurConfig& config, const RunInput& input, const Step& root,
+                        bool* reused) {
     AUGUR_TRY(RunStore store, RunStore::open(config));
-    return execute_run(input, config, store);
+    return execute_run(input, config, store, root, reused);
 }
 
 Contracted<std::optional<ExecutionPlan>> exec_plan(const AugurConfig& config,
-                                                   const ExecPlanInput& input) {
+                                                   const ExecPlanInput& input, const Step& root) {
     AUGUR_TRY(const RunStore store, or_internal(RunStore::open(config)));
-    return build_execution_plan(input, config, store);
+    return build_execution_plan(input, config, store, root);
 }
 
 Contracted<Json> ingest(const std::string& plan_path, const std::string& outcome_path) {
