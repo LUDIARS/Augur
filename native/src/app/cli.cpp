@@ -49,7 +49,8 @@ const Command* find_command(std::string_view name) {
 // 途中の状態を返す操作 (spec/interface/chain-cli.md)。Node 版には無いので、usage には出さない
 std::vector<ChainOperation> chain_operations() {
     std::vector<ChainOperation> out;
-    for (const auto table : {ledger_chains()}) out.insert(out.end(), table.begin(), table.end());
+    for (const auto table : {authoring_chains(), ledger_chains()})
+        out.insert(out.end(), table.begin(), table.end());
     return out;
 }
 

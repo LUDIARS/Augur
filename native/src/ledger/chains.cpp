@@ -169,6 +169,38 @@ Prepared execution_plan(const Json& params, const Io& io) {
     });
 }
 
+Prepared flag_send(const Json& params, const Io& io) {
+    static const zod::SchemaPtr schema =
+        zod::object({{"run", text()}, {"pullRequest", text()->max(256)}})->strict();
+    const auto checked = parse_with(*schema, params);
+    if (!checked) return refused(checked, bad_request);
+    const auto config = load_config(io.home);
+    if (!config) return refused(config, bad_repository);
+    return ChainWork([run = text_at(params, "run"), pull_request = text_at(params, "pullRequest"),
+                      config = config.value()](Step& root) -> Expected<Json> {
+        AUGUR_TRY(const std::string id, operations::flag_in_steps(config, run, pull_request, root));
+        return Json{{"pullRequest", id}};
+    });
+}
+
+Prepared evidence_publish(const Json& params, const Io& io) {
+    static const zod::SchemaPtr schema = zod::object({{"run", text()},
+                                                      {"repo", zod::optional(text())},
+                                                      {"dryRun", zod::optional(zod::boolean())}})
+                                             ->strict();
+    const auto checked = parse_with(*schema, params);
+    if (!checked) return refused(checked, bad_request);
+    const auto config = load_config(io.home);
+    if (!config) return refused(config, bad_repository);
+    std::optional<std::string> repo = text_if(params, "repo");
+    if (repo) repo = resolve_path(io.cwd, *repo);
+    return ChainWork([run = text_at(params, "run"), repo,
+                      dry_run = flag_of(params, "dryRun", false),
+                      config = config.value()](Step& root) {
+        return operations::evidence_in_steps(config, run, repo, dry_run, root);
+    });
+}
+
 constexpr std::array operations_table{ChainOperation{.name = "test.run",
                                                      .root = "test-run",
                                                      .timeout_ms = 14400000,
@@ -181,7 +213,19 @@ constexpr std::array operations_table{ChainOperation{.name = "test.run",
                                                      .read_only = true,
                                                      .required_units = 3,
                                                      .required_depth = 2,
-                                                     .prepare = execution_plan}};
+                                                     .prepare = execution_plan},
+                                      ChainOperation{.name = "test.flag.send",
+                                                     .root = "test-flag",
+                                                     .timeout_ms = 120000,
+                                                     .required_units = 4,
+                                                     .required_depth = 2,
+                                                     .prepare = flag_send},
+                                      ChainOperation{.name = "test.evidence.publish",
+                                                     .root = "test-evidence",
+                                                     .timeout_ms = 900000,
+                                                     .required_units = 3,
+                                                     .required_depth = 2,
+                                                     .prepare = evidence_publish}};
 
 } // namespace
 

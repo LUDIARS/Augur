@@ -30,7 +30,7 @@ status: planned
 | 項目 | 内容 |
 |---|---|
 | 目的 | セッションか Revisor が、PR か障害に足りない試験を知る |
-| 今の口 | `augur tests plan`。`augur chain` ではまだ使えない |
+| 口 | `augur chain test.plan.create`。今の口は `augur tests plan` |
 | 認証と認可 | [common.md](./common.md#認証と認可)のとおり |
 | 副作用 | 計画を Augur の保存場所に一件足す。リポジトリは変えない |
 | 使う相手 | `cli`、AI の host |
@@ -47,8 +47,8 @@ status: planned
 |---|---|---|---|
 | `repo` | 文字列 | 必須 | 作業ツリーの場所 |
 | `source` | `"analyze"` \| `"analysis"` \| `"incident"` | 必須 | `analysis` は、渡した Anatomia の結果を使う |
-| `base` | 文字列 | 任意 | `analyze` の比べる ref。256 文字まで |
-| `file` | 文字列 | `analysis` と `incident` で必須 | 入力のファイル。64 MiB まで |
+| `base` | 文字列 | 任意 | `analyze` の比べる ref。256 文字まで。ほかの `source` では渡せない |
+| `file` | 文字列 | `analysis` と `incident` で必須 | 入力のファイル。64 MiB まで。`incident` では、残っている実行の記録を指す `run:<RunId>` も使える |
 | `impact` | 真偽 | 任意 | 既定は `true`。`false` なら、変わった関数だけを見る |
 
 ### チェーンの形
@@ -56,7 +56,7 @@ status: planned
 ```text
 test-plan
 ├─ source                          変更か障害を読む
-│  └─ impact                       (source が analyze か、impact が真のとき) Anatomia に聞く
+│  └─ impact                       Anatomia に聞く
 ├─ guardrails   after source       必ず足す試験を調べる
 ├─ targets      after guardrails   足りない試験を決める
 └─ store        after targets      計画を保存する
@@ -64,24 +64,27 @@ test-plan
 
 | 単位 | `after` | 必須 | 結果 | 失敗の理由 | 実行する所 | 目安の時間 |
 |---|---|---|---|---|---|---|
-| `source` | - | 必須 | `kind:Name, changed:整数, impacted:整数` | `input-invalid` (再試行不可)、子の失敗は `child-failed` | 自分 | 0.1 秒、上限 960 秒 |
+| `source` | - | 必須 | `kind:"analyze"\|"analysis"\|"incident", changed:整数, impacted:整数` | `input-invalid` (再試行不可)、子の失敗は `child-failed` | 自分 | 0.1 秒、上限 960 秒 |
 | `impact` | - | 必須 | [共通の単位](./common.md#共通の単位-impact) | 同左 | `anatomia` | 上限 900 秒 |
-| `guardrails` | `source` | 任意 | `webApi:真偽, guardrails:整数, diagnostics:文字列[]` | `catalog-unreachable` (再試行可)。失敗したら、既定の一つだけで続ける | 自分。Elegantia に聞く | 0.2 秒、上限 30 秒 |
-| `targets` | `guardrails` | 必須 | `status:"planned"\|"blocked_by_domain", targets:{ id:Id, kind:Name, domain:文字列, file:RepoPath }[]` (最大 100) | なし | 自分 | 0.1 秒、上限 30 秒 |
+| `guardrails` | `source` | 任意 | `webApi:真偽, guardrails:整数, diagnostics:文字列[]` | `catalog-unreachable` (Elegantia が見つからない、答えない、答えの形が違う。再試行可)。既定の一つだけで続ける | 自分。Elegantia に聞く | 0.2 秒、上限 30 秒 |
+| `targets` | `guardrails` | 必須 | `status:"ready"\|"empty"\|"blocked_by_domain", targets:{ key:文字列, kind:Name, domain:文字列\|null, file:RepoPath }[]` (最大 100) | なし | 自分 | 0.1 秒、上限 30 秒 |
 | `store` | `targets` | 必須 | `planId:PlanId` | `write-failed` (再試行可) | 自分 | 0.1 秒、上限 10 秒 |
 
-深さは最大 5 (Anatomia の分を含む)、単位の数は最大 21。`targets` の結果は確定である。計画の全文は `planId` で読む。
+深さは 3、単位の数は 6。`targets` の結果は確定である。計画の全文は `planId` で読む。
+
+- `impact` は `source` によらず作る。関数がどのドメインに入るかを、いつも Anatomia に聞くためである。
+- `incident` と `blocked_by_domain` では番人を調べず、`guardrails` は 0 件で終わる。
 
 ### 応答とエラー
 
-`data` は `planId:PlanId, status:"planned"|"blocked_by_domain", targets:整数`。`blocked_by_domain` は失敗ではない (CLI では終了コード 4)。
+`data` は `planId:PlanId, status:"ready"|"empty"|"blocked_by_domain", targets:整数`。`blocked_by_domain` は失敗ではない (CLI では終了コード 4)。
 拒否は共通の拒否だけである。
 
 ### 状態と受け入れケース
 
 | 入力・状況 | 期待結果 |
 |---|---|
-| `incident` のファイルから作る | 1 秒以内に `succeeded` |
+| `incident` のファイルから作る | Anatomia が答え次第 `succeeded` |
 | `analyze` で、Anatomia の解析に 170 秒かかる | 1 秒で `pending`。`impact` の下に Anatomia の進み具合が見える。終わりは push で届く |
 | Anatomia が入っていない | `impact` が `anatomia-unavailable`、根は `failed`。計画は保存しない |
 | Elegantia に届かない | 根は `succeeded`。`guardrails` が `failed` で、既定の一つが計画に入る |
@@ -102,7 +105,7 @@ test-plan
 | 項目 | 内容 |
 |---|---|
 | 目的 | セッションが、計画の試験を書かせ、直す前の版で落ちることを確かめる |
-| 今の口 | `augur tests author`。`augur chain` ではまだ使えない |
+| 口 | `augur chain test.author.run`。今の口は `augur tests author` |
 | 認証と認可 | [common.md](./common.md#認証と認可)のとおり |
 | 副作用 | 試験のファイルと台帳を作業ツリーに書く。`session` では何も書かない |
 | 使う相手 | `cli`、AI の host |
@@ -120,7 +123,7 @@ test-plan
 | `repo` | 文字列 | 必須 | 作業ツリーの場所 |
 | `plan` | PlanId | 必須 | |
 | `author` | `"session"` \| `"claude-cli"` | 必須 | `session` は、書くための説明を返すだけ |
-| `before` | 文字列 | 任意 | 直す前の commit。省くと `verify` を作らない |
+| `before` | 文字列 | 任意 | 直す前の commit (16 進で 7〜64 桁)。省くか、障害の再現の試験が無ければ、`verify` を作らない |
 | `bus` | Name | 任意 | 動かす所 |
 
 ### チェーンの形
@@ -130,34 +133,43 @@ test-author
 ├─ load                            計画を読む
 ├─ targets     after load
 │  └─ target × 試験の数 (上限 25。一つずつ)   書いて、台帳に足す
-└─ verify      after targets       (before があるときだけ) 直す前の版で動かす
-   ├─ checkout                     別の作業ツリーを開く
-   ├─ run      after checkout      動かす
-   └─ cleanup  after run           片付ける
+├─ verify      after targets       (before があるときだけ) 直す前の版で動かす
+│  ├─ checkout                     別の作業ツリーを開き、書いた試験を写す
+│  ├─ run      after checkout      動かす
+│  └─ cleanup  after run           片付ける
+└─ run         after verify        今の版で動かし、通った試験を本採用にする
 ```
 
 | 単位 | `after` | 必須 | 結果 | 失敗の理由 | 実行する所 | 目安の時間 |
 |---|---|---|---|---|---|---|
-| `load` | - | 必須 | `targets:整数` | `plan-not-found` (再試行不可)、`unit-limit` (25 件を超える) | 自分 | 0.1 秒、上限 10 秒 |
-| `targets` | `load` | 必須 | `written:整数, briefs:map[]` (`briefs` は `session` のとき) | 全部が失敗したら `child-failed` | 自分 | 子による。上限 3000 秒 |
-| `target`。`key` は計画の中の ID | - | 任意 | `testId:TestId, file:RepoPath` | `llm-unavailable` (残りも止める。再試行不可)、`llm-bad-output`、`write-refused` (リポジトリの外を指す。再試行不可) | LLM (claude の CLI) | 40 秒、上限 120 秒 |
+| `load` | - | 必須 | `targets:整数` | `plan-not-found`、`repository-mismatch`、`model-missing` (Augur の設定に使うモデルが無い)、`unit-limit` (`claude-cli` で 25 件を超える)。どれも再試行不可 | 自分 | 0.1 秒、上限 10 秒 |
+| `targets` | `load` | 必須 | `written:整数, briefs:map[]` (`briefs` は `session` のとき) | 一件も書けなければ `child-failed`。`target` が `llm-unavailable` なら、同じ理由。`briefs-too-large` (200 KiB を超える) | 自分 | 子による。上限 3000 秒 |
+| `target`。`key` は計画の中の `key` の要約 (16 進 24 桁) | - | 任意 | `key:文字列, testId:TestId, file:RepoPath` | `llm-unavailable` (残りも止める。再試行不可)、`llm-failed`、`llm-bad-output` (再試行可)、`time-limit`、`write-refused` (リポジトリの外を指す。再試行不可)、`write-failed` (再試行可) | LLM (claude の CLI) | 40 秒、上限 120 秒 |
 | `verify` | `targets` | 任意 | `red:TestId[], green:TestId[]` (`green` は、落ちなかったもの) | 子の失敗は `child-failed` | 自分 | 上限 3700 秒 |
 | `checkout` | - | 必須 | なし | `git-failed` (再試行可) | 自分 (git) | 1 秒、上限 60 秒 |
-| `run` | `checkout` | 任意 | [`test.run`](#testrun) の `summarize` と同じ | 同左 | 自分 | 上限 3600 秒 |
-| `cleanup` | `run` | 必須 | なし | `cleanup-failed` (作業ツリーが残る。場所は記録に書く。再試行可) | 自分 (git) | 1 秒、上限 40 秒 |
+| `run` (`verify` の下) | `checkout` | 任意 | [`test.run`](#testrun) の `data` から `cached` を除いたもの。子も `test.run` と同じ | 子の失敗は `child-failed` | 自分 | 上限 3600 秒 |
+| `cleanup` | `run` | 必須 | なし | `cleanup-failed` (git に作業ツリーの控えが残る。再試行可) | 自分 (git) | 1 秒、上限 120 秒 |
+| `run` | `verify`、無ければ `targets` | 必須 | 上の `run` と同じ項目と、`promoted:整数` | 子の失敗は `child-failed`、`write-failed` (再試行可) | 自分 | 上限 3600 秒 |
 
-深さは 3、単位の数は最大 32。一つの試験を書けなくても、ほかは続ける。書けた試験は `verify` を待たずに見てよい。
+深さは最大 5。単位の数は、`targets` までで最大 28、`verify` と `run` は、それぞれ中の `test.run` の分が加わる。
+
+- 一つの試験を書けなくても、ほかは続ける。書けた試験は `verify` を待たずに見てよい。
+- `session` では `targets` で終わる。一件も書けなければ、`verify` と `run` は作らない。
+- 取り消した後も、開いた作業ツリーは必ず片付ける。
 
 ### 応答とエラー
 
-`data` は `written:整数, failed:Id[], green:TestId[]`。`green` があれば、その試験は直す前の版で落ちていない。根は `succeeded` とし、
-使う側が直す。拒否は共通の拒否だけである。
+`data` は `written:整数, failed:文字列[], runId:RunId, beforeRunId:RunId`。`runId` と `beforeRunId` は、動かしたときだけ付く。
+
+- `failed` は、書けなかった、今の版で通らなかった、直す前の版で落ちなかった対象の、計画の中の `key`。
+- 直す前の版で落ちなかった試験は、`verify` の `green` にも出る。根は `succeeded` とし、使う側が直す。
+- 拒否は共通の拒否だけである。
 
 ### 状態と受け入れケース
 
 | 入力・状況 | 期待結果 |
 |---|---|
-| `session` | 1 秒以内に `succeeded`、`briefs` が入る |
+| `session` | 1 秒以内に `succeeded`、`targets` の結果に `briefs` が入る |
 | `claude-cli` で 3 件 | 1 秒で `pending`、一件ごとに push が届く |
 | 2 件目の答えが形に合わない | その `target` だけ `failed`、根は `succeeded`、`failed` に 1 件 |
 | claude の CLI が無い | 最初の `target` が `llm-unavailable`、残りは作らず、根は `failed` |
@@ -348,7 +360,7 @@ execution-plan
 | 項目 | 内容 |
 |---|---|
 | 目的 | 判断した人の結論を、Revisor の PR に保証として届ける |
-| 今の口 | `augur tests flag`。`augur chain` ではまだ使えない |
+| 口 | `augur chain test.flag.send`。今の口は `augur tests flag` |
 | 認証と認可 | [common.md](./common.md#認証と認可)のとおり。Revisor の側の資格は [revisor-verification.md](./revisor-verification.md) |
 | 副作用 | Revisor の PR に保証が一件付き、実行の記録に届けた印が付く |
 | 使う相手 | `cli`、AI の host |
@@ -375,16 +387,18 @@ test-flag
 
 | 単位 | `after` | 必須 | 結果 | 失敗の理由 | 実行する所 | 目安の時間 |
 |---|---|---|---|---|---|---|
-| `check` | - | 必須 | `total:整数, passed:整数` | `run-not-found`、`run-not-passed`、`verdict-missing`、`verdict-rejected` (どれも再試行不可) | 自分 | 0.1 秒、上限 10 秒 |
+| `check` | - | 必須 | `total:整数, passed:整数` | `run-not-found`、`run-not-passed`、`run-sealed` (実行計画から作った記録)、`verdict-missing`、`verdict-rejected`、`script-contracts` (C++ 以外の契約があり、件数を今の CLI でしか出せない)、`revisor-token-missing`、`revisor-token-invalid`、`revisor-not-local` (どれも再試行不可) | 自分 | 0.1 秒、上限 10 秒 |
 | `resolve` | `check` | 必須 | `pullRequest:Id` | `pull-request-not-found` (再試行不可)、`revisor-unavailable` (再試行可) | `revisor` | 0.2 秒、上限 30 秒 |
-| `send` | `resolve`、無ければ `check` | 必須 | `verification:Id\|null` | `revisor-refused` (結果に Revisor の `code`。再試行不可)、`revisor-unavailable` (再試行可)、`revisor-unsupported` (その口が無い版。再試行不可) | `revisor` | 0.2 秒、上限 30 秒 |
+| `send` | `resolve`、無ければ `check` | 必須 | なし | `revisor-refused` (Revisor の `code` と文は標準エラーに出す。再試行不可)、`revisor-unavailable` (再試行可)、`revisor-unsupported` (その口が無い版。再試行不可) | `revisor` | 0.2 秒、上限 30 秒 |
 | `record` | `send` | 任意 | なし | `write-failed` (Revisor には届いている。再試行可) | 自分 | 0.1 秒、上限 10 秒 |
 
 深さは 2、単位の数は最大 5。`send` の時間切れでは、届いたかが分からないので `effect` を `unknown` とし、自動でやり直さない。
 
 ### 応答とエラー
 
-`data` は `pullRequest:Id, verification:Id|null`。拒否は共通の拒否だけである。
+`data` は `pullRequest:Id` (Revisor の ID)。拒否は共通の拒否だけである。
+
+今の CLI は、届かなかったことも実行の記録の `flag` に残す。この操作は、届いたときだけ残す。
 
 ### 状態と受け入れケース
 
@@ -411,7 +425,7 @@ test-flag
 | 項目 | 内容 |
 |---|---|
 | 目的 | 試験の結果を、Praeforma のシナリオの証拠として登録する |
-| 今の口 | `augur tests evidence`。`augur chain` ではまだ使えない |
+| 口 | `augur chain test.evidence.publish`。今の口は `augur tests evidence` |
 | 認証と認可 | [common.md](./common.md#認証と認可)のとおり。Praeforma の側の決まりは [praeforma-evidence.md](./praeforma-evidence.md) |
 | 副作用 | Praeforma に証拠が増え、実行の記録に登録の印が残る。`dryRun` ではどちらも変えない |
 | 使う相手 | `cli` |
@@ -424,7 +438,7 @@ test-flag
 
 ### 要求
 
-`run:RunId` (必須)、`repo:文字列` (任意)、`dryRun:真偽` (任意、既定 `false`)。
+`run:RunId` (必須)、`repo:文字列` (任意。渡すなら、実行の記録と同じ場所)、`dryRun:真偽` (任意、既定 `false`)。
 
 ### チェーンの形
 
@@ -439,19 +453,21 @@ test-evidence
 
 | 単位 | `after` | 必須 | 結果 | 失敗の理由 | 実行する所 | 目安の時間 |
 |---|---|---|---|---|---|---|
-| `resolve` | - | 必須 | `targets:整数, already:整数, unresolved:文字列[]` | `mapping-missing` (`.augur/praeforma.json` が無い。再試行不可)、`run-not-found` | 自分 | 0.1 秒、上限 10 秒 |
-| `workspaces` | `resolve` | 必須 | なし。結果は子にある | `unit-limit` | 自分 | 上限 120 秒 |
+| `resolve` | - | 必須 | `targets:整数, already:整数, unresolved:文字列[]` | `mapping-missing` (`.augur/praeforma.json` が無い)、`mapping-invalid`、`run-not-found`、`repository-mismatch`、`ledger-invalid` (どれも再試行不可) | 自分 | 0.1 秒、上限 10 秒 |
+| `workspaces` | `resolve` | 必須 | なし。結果は子にある | `unit-limit`、全部が失敗したら `child-failed` | 自分 | 上限 120 秒 |
 | `workspace`。`key` はシナリオの ID | - | 任意 | `revision:整数, useCases:整数` | `praeforma-unavailable` (再試行可)、`praeforma-refused`、`praeforma-bad-output` (再試行不可) | `praeforma` | 0.1 秒、上限 30 秒 |
-| `posts` | `workspaces` | 必須 | `posted:整数` | `unit-limit`、全部が失敗したら `child-failed` | 自分 | 上限 600 秒 |
+| `posts` | `workspaces` | 必須 | `posted:整数` | `unit-limit`、全部が失敗したら `child-failed`、`write-failed` (記録に残せない。残りは送らない。再試行可) | 自分 | 上限 600 秒 |
 | `post`。`key` は試験と登録先から作る要約 (16 進 24 桁) | - | 任意 | `evidenceId:Id` | `workspace` と同じ。加えて `target-missing` (登録先が無い。再試行不可) | `praeforma` | 0.1 秒、上限 30 秒 |
 
 - 深さは 3、単位の数は最大 236。Praeforma は Augur のチェーンの子にはせず、今の HTTP の口を呼ぶ。
 - 登録できた分はすぐ実行の記録に残すので、やり直しても二重にならない。
+- 送り始めた一件は、取り消された後も答えを待って記録に残す。
+- もう登録してある分と、読めなかったシナリオの分は、`post` の単位を作らない。
 
 ### 応答とエラー
 
-`data` は `posted:整数, already:整数, failed:整数, unresolved:文字列[]`。`failed` があれば根は `failed` (`posts-incomplete`、再試行可) とし、
-登録できた分の結果は残す。拒否は共通の拒否だけである。
+`data` は `posted:整数, already:整数, unresolved:文字列[]`。登録できないものがあれば根は `failed` (`posts-incomplete`、再試行可) とし、
+登録できた分は実行の記録に残す。拒否は共通の拒否だけである。
 
 ### 状態と受け入れケース
 

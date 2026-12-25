@@ -70,8 +70,10 @@ Expected<TestRecord> register_target(const Registration& input) {
 }
 
 Expected<TestRecord> write_authored_target(const Registration& input, const std::string& body) {
-    AUGUR_TRY(const std::string path,
-              resolve_repository_file(input.repo_path, text_of(input.target, "file"), false));
+    AUGUR_TRY(
+        const std::string path,
+        because(resolve_repository_file(input.repo_path, text_of(input.target, "file"), false),
+                "write-refused"));
     std::string text = "// @augur test:" + target_test_id(input.plan, input.target) +
                        " plan:" + text_of(input.plan, "planId") + "\n" +
                        lapilli::text::js_trim(body) + "\n";
@@ -82,8 +84,9 @@ Expected<TestRecord> write_authored_target(const Registration& input, const std:
     } else {
         AUGUR_TRY([[maybe_unused]] const Done made, make_directories(resolve_path(path, "..")));
     }
-    AUGUR_TRY([[maybe_unused]] const Done written, write_text(path, text));
-    return register_target(input);
+    AUGUR_TRY([[maybe_unused]] const Done written,
+              because(write_text(path, text), "write-failed", true));
+    return because(register_target(input), "write-failed", true);
 }
 
 Expected<Done> promote_candidates(const std::string& repo_path, const std::set<std::string>& ids) {

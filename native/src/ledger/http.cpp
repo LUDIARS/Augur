@@ -3,6 +3,7 @@
 
 #include "support/js_parse.hpp"
 #include "support/js_text.hpp"
+#include "support/steps.hpp"
 
 #include "lapilli/http/client.hpp"
 #include "lapilli/text.hpp"
@@ -21,15 +22,17 @@ Expected<zod::Json> HttpReply::json() const {
 }
 
 Expected<HttpReply> http_fetch(const std::string& method, const std::string& url,
-                               const std::optional<zod::Json>& body, http::Headers headers) {
+                               const std::optional<zod::Json>& body, http::Headers headers,
+                               const HttpLimits& limits) {
     http::ClientRequest request;
     request.method = method;
     request.url = url;
     request.headers = std::move(headers);
     request.user_agent = "augur";
-    // Node の fetch の既定: 接続 10 秒、応答の始まりまで 300 秒、転送は 20 回まで追う
+    // Node の fetch の既定: 接続 10 秒、転送は 20 回まで追う
     request.connect_timeout = std::chrono::seconds(10);
-    request.timeout = std::chrono::seconds(300);
+    request.timeout = limits.timeout;
+    request.cancel = limits.stop;
     request.redirect = http::RedirectMode::follow;
     request.max_redirects = 20;
     if (body) {
@@ -39,6 +42,7 @@ Expected<HttpReply> http_fetch(const std::string& method, const std::string& url
     http::FetchFailure failure;
     const auto response = http::try_fetch(request, &failure);
     if (!response) {
+        if (failure.kind == http::FetchErrorKind::cancelled) return Unexpected(stopped_error());
         if (failure.kind == http::FetchErrorKind::invalid_url)
             return Unexpected(failed("Failed to parse URL from " + url));
         if (failure.kind == http::FetchErrorKind::credentials)

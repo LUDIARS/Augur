@@ -5,6 +5,8 @@
 
 #include "lapilli/http/common.hpp"
 
+#include <atomic>
+#include <chrono>
 #include <optional>
 #include <string>
 
@@ -19,9 +21,14 @@ struct HttpReply {
     [[nodiscard]] Expected<zod::Json> json() const; // Response#json
 };
 
-// body があれば JSON として送る
+struct HttpLimits {
+    std::chrono::seconds timeout{300};       // 応答の始まりまで。Node の fetch の既定
+    const std::atomic<bool>* stop = nullptr; // 真になったら、待つのをやめる
+};
+// body があれば JSON として送る。止められたら stopped_error
 Expected<HttpReply> http_fetch(const std::string& method, const std::string& url,
                                const std::optional<zod::Json>& body = std::nullopt,
-                               lapilli::http::Headers headers = {});
+                               lapilli::http::Headers headers = {},
+                               const HttpLimits& limits = HttpLimits());
 
 } // namespace augur

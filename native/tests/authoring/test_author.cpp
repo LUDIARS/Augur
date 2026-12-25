@@ -39,10 +39,12 @@ struct Stand {
             repo.config, repo.plans, fixtures::offline(), {}, fixtures::fixed_time};
         operations.authoring.claude.command = "node";
         operations.authoring.claude.prefix_args = {repo.root + "/claude.mjs"};
-        operations.authoring.run = [this](const RunInput& run) -> Expected<RunRecord> {
+        operations.authoring.run = [this](const RunInput& run, const Step&) -> Expected<RunRecord> {
             ++runs;
             LAPILLI_CHECK(!run.promote && run.bundle.kind == "ids");
             return Json{{"runId", "r-1"},
+                        {"status", status},
+                        {"summary", {{"total", 1}}},
                         {"results", {{{"testId", *run.bundle.selector}, {"status", status}}}}};
         };
         return operations.author(input);

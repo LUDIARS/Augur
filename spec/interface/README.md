@@ -49,16 +49,16 @@ Augur の外から呼ばれる口の全部を載せる。書き方は AIFormat �
 | [`test.show`](./tests-cli.md#コマンド) | `augur tests show` | 単発 | 1000 / - | なし | `cli` |
 | [`test.register`](./tests-cli.md#コマンド) | `augur tests register` | 単発 | 1000 / - | あり | `cli` |
 | [`test.lint`](./tests-cli.md#コマンド) | `augur tests lint` | 単発 | 1000 / - | なし | `cli` |
-| [`test.plan.create`](./test-operations.md#testplancreate) | `augur tests plan` | チェーン (これから) | 1000 / 1200000 | あり | `cli`、AI の host |
-| [`test.author.run`](./test-operations.md#testauthorrun) | `augur tests author` | チェーン (これから) | 1000 / 7200000 | あり | `cli`、AI の host |
+| [`test.plan.create`](./test-operations.md#testplancreate) | `augur tests plan` | チェーン | 1000 / 1200000 | あり | `cli`、AI の host |
+| [`test.author.run`](./test-operations.md#testauthorrun) | `augur tests author` | チェーン | 1000 / 7200000 | あり | `cli`、AI の host |
 | [`test.run`](./test-operations.md#testrun) | `augur tests run` | チェーン | 1000 / 14400000 | あり | `revisor`、`concordia`、`cli` |
 | [`test.execution.plan`](./test-operations.md#testexecutionplan) | `augur tests exec-plan` | チェーン | 1000 / 1200000 | なし | `revisor` |
 | [`test.execution.ingest`](./execution-plan.md) | `augur tests ingest` | 単発 | 1000 / - | なし | `revisor` |
 | [`test.execution.seal`](./execution-plan.md) | `augur tests seal` | 単発 | 1000 / - | あり | `revisor` |
 | [`test.report.read`](./tests-cli.md#コマンド) | `augur tests report` | 単発 | 1000 / - | なし | `cli` |
 | [`test.verdict.write`](./tests-cli.md#コマンド) | `augur tests verdict` | 単発 | 1000 / - | あり | `cli` |
-| [`test.flag.send`](./test-operations.md#testflagsend) | `augur tests flag` | チェーン (これから) | 1000 / 120000 | あり | `cli`、AI の host |
-| [`test.evidence.publish`](./test-operations.md#testevidencepublish) | `augur tests evidence` | チェーン (これから) | 1000 / 900000 | あり | `cli` |
+| [`test.flag.send`](./test-operations.md#testflagsend) | `augur tests flag` | チェーン | 1000 / 120000 | あり | `cli`、AI の host |
+| [`test.evidence.publish`](./test-operations.md#testevidencepublish) | `augur tests evidence` | チェーン | 1000 / 900000 | あり | `cli` |
 | [`test.run.list`](./tests-cli.md#コマンド) | `augur tests runs` | 単発 | 1000 / - | なし | `cli` |
 | [`test.retire.sweep`](./tests-cli.md#コマンド) | `augur tests sweep` | 単発 | 1000 / - | あり (`--apply`) | `cli` |
 | [`test.retire.revive`](./tests-cli.md#コマンド) | `augur tests revive` | 単発 | 1000 / - | あり | `cli` |

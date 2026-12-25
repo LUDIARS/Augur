@@ -44,6 +44,9 @@ public:
     [[nodiscard]] virtual const std::atomic<bool>& stop_requested() const = 0;
 };
 
+// 単位の key に使える形ならそのまま、使えなければ要約 (16 進 24 桁)
+std::string step_key(const std::string& id);
+
 // 取消で仕事をやめたときの失敗。これを受けた単位は、失敗ではなく「止まった」になる
 Error stopped_error();
 bool is_stopped(const Error& error);
@@ -89,6 +92,8 @@ public:
         return sink_ == nullptr ? nullptr : &sink_->stop_requested();
     }
     [[nodiscard]] bool stop_requested() const { return stop() != nullptr && *stop(); }
+    // start が false だった理由。止められていなければ、単位の数が呼ぶ側の上限に届いている
+    [[nodiscard]] Error not_started() const;
 
 private:
     enum class State { planned, running, ended };

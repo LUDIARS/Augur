@@ -1,11 +1,26 @@
 // Domain: native-foundation
 #include "support/steps.hpp"
 
+#include "support/ids.hpp"
+
+#include <algorithm>
+
 namespace augur {
 
 namespace {
 constexpr const char* stopped_reason = "stopped";
 } // namespace
+
+std::string step_key(const std::string& id) {
+    const auto plain = [](char c) {
+        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+    };
+    const bool usable = !id.empty() && id.size() <= 96 && plain(id.front()) &&
+                        std::all_of(id.begin(), id.end(), [&](char c) {
+                            return plain(c) || c == '.' || c == '_' || c == '-';
+                        });
+    return usable ? id : sha256_hex(id).substr(0, 24);
+}
 
 Error stopped_error() { return because(failed("stopped before it finished"), stopped_reason); }
 
@@ -34,6 +49,11 @@ bool Step::start() {
     if (state_ != State::planned || unit_.empty() || !sink_->start(unit_)) return false;
     state_ = State::running;
     return true;
+}
+
+Error Step::not_started() const {
+    if (sink_ == nullptr || !unit_.empty() || stop_requested()) return stopped_error();
+    return because(failed("the request allows no more units"), "unit-limit");
 }
 
 bool Step::end() {

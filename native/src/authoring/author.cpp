@@ -93,29 +93,6 @@ Expected<Done> git(const std::string& repo_path, const std::vector<std::string>&
                              ": " + js_cut(lapilli::text::sanitize_utf8(result.err), -2000)));
 }
 
-// sha を別の作業フォルダに開いて operation を動かし、必ず片付ける
-Expected<RunRecord> with_detached_worktree(
-    const std::string& repo_path, const std::string& sha,
-    const std::function<Expected<RunRecord>(const std::string& worktree)>& operation) {
-    const std::string directory = from_path(std::filesystem::temp_directory_path() /
-                                            ("augur-before-" + run_id(now()).substr(20)));
-    std::error_code ignored;
-    AUGUR_TRY([[maybe_unused]] const Done made, make_directories(directory));
-    if (const auto added = git(repo_path, {"worktree", "add", "--detach", directory, sha});
-        !added) {
-        std::filesystem::remove_all(to_path(directory), ignored);
-        // 途中で止めた git は、作業フォルダの控えを残す
-        [[maybe_unused]] const auto pruned = git(repo_path, {"worktree", "prune"});
-        return Unexpected(added.error());
-    }
-    auto result = operation(directory);
-    if (!git(repo_path, {"worktree", "remove", "--force", directory})) {
-        std::filesystem::remove_all(to_path(directory), ignored);
-        AUGUR_TRY([[maybe_unused]] const Done pruned, git(repo_path, {"worktree", "prune"}));
-    }
-    return result;
-}
-
 // 書いたばかりのテストと台帳を、直す前の作業フォルダへ写す
 Expected<Done> copy_authored(const std::string& from, const std::string& to,
                              const TestRecords& authored) {
@@ -134,6 +111,58 @@ Expected<Done> copy_authored(const std::string& from, const std::string& to,
                 failed(error.message() + ", copyfile '" + *source + "' -> '" + target + "'"));
     }
     return Done{};
+}
+
+Json run_result(const RunRecord& run) {
+    Json out{{"runId", run.at("runId")}, {"status", run.at("status")}};
+    out.update(run.at("summary"));
+    return out;
+}
+
+// sha を別の作業フォルダに開き、prepare で中身をそろえて operation を動かし、必ず片付ける。
+// 片付けは、取り消された後でも行う
+Expected<RunRecord> with_detached_worktree(
+    const std::string& repo_path, const std::string& sha, const Step& parent,
+    const std::function<Expected<Done>(const std::string& worktree)>& prepare,
+    const std::function<Expected<RunRecord>(const std::string& worktree, const Step& step)>&
+        operation) {
+    Step checkout = parent.begin({.name = "checkout"});
+    Step trial = parent.plan({.name = "run", .after = checkout.unit(), .required = false});
+    Step cleanup = parent.plan({.name = "cleanup", .after = trial.unit()});
+    const auto opened = [&](auto result) {
+        return checkout.guard(because(std::move(result), "git-failed", true));
+    };
+    const std::string directory = from_path(std::filesystem::temp_directory_path() /
+                                            ("augur-before-" + run_id(now()).substr(20)));
+    std::error_code ignored;
+    AUGUR_TRY([[maybe_unused]] const Done made, opened(make_directories(directory)));
+    if (const auto added = opened(git(repo_path, {"worktree", "add", "--detach", directory, sha}));
+        !added) {
+        std::filesystem::remove_all(to_path(directory), ignored);
+        // 途中で止めた git は、作業フォルダの控えを残す
+        [[maybe_unused]] const auto pruned = git(repo_path, {"worktree", "prune"});
+        return Unexpected(added.error());
+    }
+    Expected<RunRecord> result = Unexpected(stopped_error());
+    if (const auto prepared = opened(prepare(directory)); !prepared) {
+        result = Unexpected(prepared.error());
+    } else {
+        checkout.done();
+        if (!trial.start())
+            result = Unexpected(trial.not_started());
+        else if (result = trial.guard(operation(directory, trial), StepEffect::unknown); result)
+            trial.done(run_result(result.value()), StepEffect::unknown);
+    }
+    (void)cleanup.start();
+    if (!git(repo_path, {"worktree", "remove", "--force", directory})) {
+        std::filesystem::remove_all(to_path(directory), ignored);
+        AUGUR_TRY(
+            [[maybe_unused]] const Done pruned,
+            cleanup.guard(because(git(repo_path, {"worktree", "prune"}), "cleanup-failed", true),
+                          StepEffect::partial));
+    }
+    cleanup.done();
+    return result;
 }
 
 Ids ids_with(const RunRecord& run, const char* status) {
@@ -157,22 +186,35 @@ RunInput run_input(const std::string& repo_path, const Ids& ids,
 class Authoring {
 public:
     Authoring(const AuthorInput& input, std::string repo_path, const Json& plan,
-              const std::function<Millis()>& clock, const AuthorDependencies& dependencies)
+              const std::function<Millis()>& clock, const AuthorDependencies& dependencies,
+              const Step& root)
         : input_(input),
           repo_path_(std::move(repo_path)),
           plan_(plan),
           clock_(clock),
-          dependencies_(dependencies) {}
+          dependencies_(dependencies),
+          root_(root) {}
 
-    Expected<Json> run(const std::string& model) {
-        AUGUR_TRY([[maybe_unused]] const Done written, write_all(model));
+    // load は、計画を読んだ単位の番号
+    Expected<Json> run(const std::string& model, const std::string& load) {
+        Step targets = root_.begin({.name = "targets", .after = load});
+        AUGUR_TRY([[maybe_unused]] const Done written, targets.guard(write_all(model, targets)));
+        // 知らせる先があるときは、1 件も書けなければ失敗とする
+        if (authored_.empty() && !failed_.empty() && root_.stop() != nullptr)
+            return targets.guard(Expected<Json>(
+                Unexpected(because(failed("no test could be written"), "child-failed", true))));
+        targets.done({{"written", authored_.size()}},
+                     authored_.empty() ? StepEffect::none : StepEffect::committed);
         if (authored_.empty()) return result(Json::array());
-        verify_before();
+        const std::string verified = verify_before(targets.unit());
 
         Ids ids;
         for (const TestRecord& test : authored_) ids.insert(text_of(test, "id"));
+        Step trial = root_.plan({.name = "run", .after = verified});
+        if (!trial.start()) return Unexpected(trial.not_started());
         AUGUR_TRY(const RunRecord current,
-                  dependencies_.run(run_input(repo_path_, ids, input_.bus)));
+                  trial.guard(dependencies_.run(run_input(repo_path_, ids, input_.bus), trial),
+                              StepEffect::unknown));
         const Ids passing = ids_with(current, "passed");
         std::set<std::string> promotable;
         for (const TestRecord& test : authored_) {
@@ -182,7 +224,13 @@ public:
                 continue;
             promotable.insert(id);
         }
-        AUGUR_TRY([[maybe_unused]] const Done promoted, promote_candidates(repo_path_, promotable));
+        AUGUR_TRY(
+            [[maybe_unused]] const Done promoted,
+            trial.guard(because(promote_candidates(repo_path_, promotable), "write-failed", true),
+                        StepEffect::partial));
+        Json outcome = run_result(current);
+        outcome["promoted"] = promotable.size();
+        trial.done(outcome, StepEffect::committed);
         for (const TestRecord& test : authored_) {
             const std::string id = text_of(test, "id"), key = target_key(id);
             const bool known = std::any_of(failed_.begin(), failed_.end(),
@@ -212,6 +260,7 @@ private:
     const Json& plan_;
     const std::function<Millis()>& clock_;
     const AuthorDependencies& dependencies_;
+    const Step& root_;
     TestRecords authored_;
     std::vector<Json> failed_, dropped_;
     std::optional<RunRecord> before_run_;
@@ -233,8 +282,11 @@ private:
             {"authored", std::move(authored)}, {"failed", failed_},      {"dropped", dropped_}};
     }
 
-    Expected<Done> write_all(const std::string& model) {
+    Expected<Done> write_all(const std::string& model, const Step& targets) {
         for (const Json& target : plan_.at("targets")) {
+            const std::string key = text_of(target, "key");
+            Step one = targets.plan({.name = "target", .key = step_key(key), .required = false});
+            if (!one.start()) return Unexpected(one.not_started());
             Registration registration{repo_path_,       plan_,        target, "claude-cli",
                                       to_iso(clock_()), std::nullopt, {}};
             if (target.at("kind") == "regression" && !input_.before)
@@ -242,31 +294,45 @@ private:
             bool stop = false;
             auto test = author_target(registration, model, dependencies_.claude, stop);
             if (test) {
+                one.done({{"key", key}, {"testId", test->at("id")}, {"file", test->at("file")}},
+                         StepEffect::committed);
                 authored_.push_back(std::move(test).value());
                 continue;
             }
-            if (stop) return Unexpected(test.error());
-            fail(text_of(target, "key"), issue_list(test.error()));
+            // ファイルを書いた後の失敗では、書いたものが残っている
+            one.fail(test.error(), test.error().reason == "write-failed" ? StepEffect::partial
+                                                                         : StepEffect::none);
+            if (stop || is_stopped(test.error())) return Unexpected(test.error());
+            fail(key, issue_list(test.error()));
             dropped_.push_back({{"target", target}, {"reason", "author_failed"}});
         }
         return Done{};
     }
 
-    // --before: 再現テストが、直す前のコミットで落ちるか
-    void verify_before() {
+    // --before: 再現テストが、直す前のコミットで落ちるか。最後に終えた単位の番号を返す
+    std::string verify_before(const std::string& after) {
         Ids regressions;
         for (const TestRecord& test : authored_)
             if (test.at("kind") == "regression") regressions.insert(text_of(test, "id"));
-        if (!input_.before || regressions.empty()) return;
+        if (!input_.before || regressions.empty()) return after;
+        Step verify = root_.begin({.name = "verify", .after = after, .required = false});
         auto run = with_detached_worktree(
-            repo_path_, *input_.before, [&](const std::string& worktree) -> Expected<RunRecord> {
-                AUGUR_TRY([[maybe_unused]] const Done copied,
-                          copy_authored(repo_path_, worktree, authored_));
-                return dependencies_.run(run_input(worktree, regressions, input_.bus));
+            repo_path_, *input_.before, verify,
+            [&](const std::string& worktree) {
+                return copy_authored(repo_path_, worktree, authored_);
+            },
+            [&](const std::string& worktree, const Step& step) {
+                return dependencies_.run(run_input(worktree, regressions, input_.bus), step);
             });
         if (run) {
             before_failed_ = ids_with(*run, "failed");
             before_run_ = std::move(run).value();
+            Json red = Json::array(), green = Json::array();
+            for (const std::string& id : regressions)
+                (before_failed_.contains(id) ? red : green).push_back(id);
+            verify.done({{"red", red}, {"green", green}});
+        } else {
+            verify.fail(because(run.error(), "child-failed", true));
         }
         for (const TestRecord& test : authored_) {
             const std::string id = text_of(test, "id");
@@ -275,6 +341,7 @@ private:
                                      ? "pre-fix run did not fail"
                                      : "pre-fix verification failed: " + issue_list(run.error()));
         }
+        return verify.unit();
     }
 };
 
@@ -288,19 +355,19 @@ Json session_result(const Json& plan) {
             {"authored", Json::array()},   {"failed", Json::array()}, {"dropped", Json::array()}};
 }
 
-bool is_sha(const std::string& text) {
+} // namespace
+
+bool is_commit(const std::string& text) {
     return text.size() >= 7 && text.size() <= 64 &&
            std::all_of(text.begin(), text.end(), [](char c) {
                return is_digit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
            });
 }
 
-} // namespace
-
 Expected<Json> author_tests(const AuthorInput& input, const Json& stored_plan,
                             const std::optional<std::string>& model,
                             const std::function<Millis()>& clock,
-                            const AuthorDependencies& dependencies) {
+                            const AuthorDependencies& dependencies, const Step& root, Step& load) {
     {
         using namespace zod;
         static const SchemaPtr schema =
@@ -308,21 +375,43 @@ Expected<Json> author_tests(const AuthorInput& input, const Json& stored_plan,
         AUGUR_TRY([[maybe_unused]] const Json checked,
                   parse_with(*schema, {{"author", input.author}}));
     }
-    if (input.before && !is_sha(*input.before))
-        return Unexpected(failed("before must be a 7-64 character hexadecimal SHA", 1));
+    const auto refuse = [&](const std::string& message, const char* reason) {
+        return load.guard(Expected<Json>(Unexpected(because(failed(message, 1), reason))));
+    };
+    if (input.before && !is_commit(*input.before))
+        return refuse("before must be a 7-64 character hexadecimal SHA", "input-invalid");
     const Json& plan = stored_plan.at("plan");
     const std::string repo_path =
         resolve_path(input.repo_path.empty() ? text_of(stored_plan, "repoPath") : input.repo_path);
-    AUGUR_TRY(const TestsConfig config, load_tests_config(repo_path));
+    AUGUR_TRY(const TestsConfig config, load.guard(load_tests_config(repo_path)));
     if (config.repository != text_of(plan, "repository"))
-        return Unexpected(failed(
+        return refuse(
             "test plan belongs to " + text_of(plan, "repository") + ", not " + config.repository,
-            1));
-    if (input.author == "session") return session_result(plan);
+            "repository-mismatch");
+    const std::size_t targets = plan.at("targets").size();
+    if (input.author == "session") {
+        load.done({{"targets", targets}});
+        Json out = session_result(plan);
+        Step briefs = root.begin({.name = "targets", .after = load.unit()});
+        constexpr std::size_t most = 200 * 1024; // 1 つの単位の結果は 256 KiB まで
+        if (root.stop() != nullptr && stringify(out.at("briefs")).size() > most)
+            return briefs.guard(Expected<Json>(Unexpected(
+                because(failed("the briefs are too large for the answer; use `augur tests author`"),
+                        "briefs-too-large"))));
+        briefs.done({{"written", 0}, {"briefs", out.at("briefs")}});
+        return out;
+    }
     if (!model || lapilli::text::js_trim(*model).empty())
-        return Unexpected(
-            failed("augur.config.json authoring.model is required for --author claude-cli", 1));
-    return Authoring(input, repo_path, plan, clock, dependencies).run(*model);
+        return refuse("augur.config.json authoring.model is required for --author claude-cli",
+                      "model-missing");
+    // 期限は、1 件ずつ書かせてこの数で終わるように決めてある
+    constexpr std::size_t most = 25;
+    if (root.stop() != nullptr && targets > most)
+        return refuse(
+            "the plan has " + std::to_string(targets) + " targets; at most " + std::to_string(most),
+            "unit-limit");
+    load.done({{"targets", targets}});
+    return Authoring(input, repo_path, plan, clock, dependencies, root).run(*model, load.unit());
 }
 
 } // namespace augur::authoring

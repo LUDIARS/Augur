@@ -110,6 +110,22 @@ Expected<Done> store_with(const AugurConfig& config, RunRecord run,
     return store.put(run);
 }
 
+// url が無ければ AUGUR_REVISOR_URL、それも無ければ既定の場所
+RevisorAddress revisor_address(const std::optional<std::string>& url) {
+    const auto setting = [](const char* name) {
+        return lapilli::process::env_get(lapilli::process::current_environment(), name);
+    };
+    return {url ? *url : setting("AUGUR_REVISOR_URL").value_or("http://127.0.0.1:4240"),
+            setting("AUGUR_REVISOR_TOKEN").value_or("")};
+}
+
+// 実行の間に観測した契約の件数
+std::optional<Json> contract_totals(const RunRecord& run) {
+    const auto contracts = contracts_for_run(text_at(run, "repoPath"), text_at(run, "startedAt"),
+                                             text_at(run, "finishedAt"));
+    return contracts ? std::optional<Json>(contracts->at("totals")) : std::nullopt;
+}
+
 Json sweep_result(const std::vector<Retirement::Change>& changes, bool applied) {
     Json list = Json::array();
     for (const auto& change : changes)
@@ -219,7 +235,7 @@ Contracted<RunRecord> seal(const AugurConfig& config, const std::string& plan_pa
 Expected<RunRecord> find_run(const AugurConfig& config, const std::string& run_id) {
     AUGUR_TRY(const RunStore store, RunStore::open(config));
     AUGUR_TRY(std::optional<RunRecord> run, store.get(run_id));
-    if (!run) return Unexpected(failed("run not found: " + run_id, 1));
+    if (!run) return Unexpected(because(failed("run not found: " + run_id, 1), "run-not-found"));
     return std::move(*run);
 }
 
@@ -264,19 +280,35 @@ Expected<Json> flag(const AugurConfig& config, const std::string& run_id,
     AUGUR_TRY(const RunRecord run, find_run(config, run_id));
     // 届けられない記録のために、リポとログを読み歩かない
     AUGUR_TRY([[maybe_unused]] const Done allowed, check_flaggable(run));
-    const auto setting = [](const char* name) {
-        return lapilli::process::env_get(lapilli::process::current_environment(), name);
-    };
-    const RevisorAddress revisor{
-        url ? *url : setting("AUGUR_REVISOR_URL").value_or("http://127.0.0.1:4240"),
-        setting("AUGUR_REVISOR_TOKEN").value_or("")};
-    const auto contracts = contracts_for_run(text_at(run, "repoPath"), text_at(run, "startedAt"),
-                                             text_at(run, "finishedAt"));
-    const Json result =
-        flag_run(run, pull_request, revisor,
-                 contracts ? std::optional<Json>(contracts->at("totals")) : std::nullopt);
+    const Json result = flag_run(run, pull_request, revisor_address(url), contract_totals(run));
     AUGUR_TRY([[maybe_unused]] const Done stored, store_with(config, run, {{"flag", result}}));
     return result;
+}
+
+Expected<std::string> flag_in_steps(const AugurConfig& config, const std::string& run_id,
+                                    const std::string& pull_request, const Step& root) {
+    Step check = root.begin({.name = "check"});
+    AUGUR_TRY(const RunRecord run, check.guard(find_run(config, run_id)));
+    AUGUR_TRY([[maybe_unused]] const Done allowed, check.guard(check_flaggable(run)));
+    // C++ 以外の契約の数は Node 版でしか出せない。数の欠けた保証は届けない
+    if (has_script_contracts(text_at(run, "repoPath"))) {
+        const Error error =
+            because(failed("the repository has contracts outside C++; use `augur tests flag`"),
+                    "script-contracts");
+        check.fail(error);
+        return Unexpected(error);
+    }
+    AUGUR_TRY(std::string id, deliver_flag(run, pull_request, revisor_address(std::nullopt),
+                                           contract_totals(run), root, check));
+    // 取り消された後でも、届けた印は残す
+    Step record = root.begin({.name = "record", .required = false});
+    const Json flag{
+        {"target", "revisor"}, {"pullRequestId", id}, {"at", to_iso(now())}, {"outcome", "ok"}};
+    if (const auto stored = store_with(config, run, {{"flag", flag}}); stored)
+        record.done(Json::object(), StepEffect::committed);
+    else
+        record.fail(because(stored.error(), "write-failed", true));
+    return id;
 }
 
 Expected<Json> evidence(const AugurConfig& config, const std::string& run_id,
@@ -293,6 +325,32 @@ Expected<Json> evidence(const AugurConfig& config, const std::string& run_id,
                               {"unresolvedUxRefs", result.at("unresolvedUxRefs")}}));
     }
     return result;
+}
+
+Expected<Json> evidence_in_steps(const AugurConfig& config, const std::string& run_id,
+                                 const std::optional<std::string>& repo_path, bool dry_run,
+                                 const Step& root) {
+    Step resolve = root.begin({.name = "resolve"});
+    AUGUR_TRY(const RunRecord run, resolve.guard(find_run(config, run_id)));
+    const std::string recorded = text_at(run, "repoPath");
+    if (repo_path && *repo_path != recorded) {
+        const Error error = because(failed("evidence repository must match the run repository", 1),
+                                    "repository-mismatch");
+        resolve.fail(error);
+        return Unexpected(error);
+    }
+    AUGUR_TRY(const TestRecords records,
+              resolve.guard(because(load_registry(recorded), "ledger-invalid")));
+    AUGUR_TRY(RunStore store, resolve.guard(RunStore::open(config)));
+    // 登録の間に付いた判定などを消さないよう、書くたびに読み直す
+    const auto save = [&](const Json& evidence, const Json& unresolved) -> Expected<Done> {
+        AUGUR_TRY(std::optional<RunRecord> latest, store.get(run_id));
+        RunRecord next = latest ? std::move(*latest) : run;
+        next["evidence"] = evidence;
+        next["unresolvedUxRefs"] = unresolved;
+        return store.put(next);
+    };
+    return publish_evidence_in_steps(run, records, recorded, dry_run, save, root, resolve);
 }
 
 Expected<Json> sweep(const std::string& repo_path, const std::optional<std::string>& at,

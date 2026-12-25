@@ -51,8 +51,16 @@ Expected<RunRecord> verdict(const AugurConfig& config, const std::string& run_id
 Expected<zod::Json> flag(const AugurConfig& config, const std::string& run_id,
                          const std::string& pull_request,
                          const std::optional<std::string>& url = std::nullopt);
+// flag と同じ仕事を、単位に分けて知らせながら行う。届けた PR の id を返す
+Expected<std::string> flag_in_steps(const AugurConfig& config, const std::string& run_id,
+                                    const std::string& pull_request, const Step& root);
 Expected<zod::Json> evidence(const AugurConfig& config, const std::string& run_id,
                              const std::string& repo_path, bool dry_run);
+// evidence と同じ仕事を、単位に分けて知らせながら、4 つまで並べて行う。1 件ごとに記録へ残す。
+// repo_path が無ければ、記録にあるリポ。{ posted, already, unresolved }
+Expected<zod::Json> evidence_in_steps(const AugurConfig& config, const std::string& run_id,
+                                      const std::optional<std::string>& repo_path, bool dry_run,
+                                      const Step& root);
 
 // { changes, applied }。at が無ければ今
 Expected<zod::Json> sweep(const std::string& repo_path, const std::optional<std::string>& at,

@@ -136,7 +136,7 @@ Expected<std::vector<RunResult>> run_tests(const Bundle& bundle, const std::stri
                    step.stop()};
     std::map<std::string, RunResult> by_id;
     for (auto& [call, running] : calls) {
-        if (!running.start()) return Unexpected(stopped_error());
+        if (!running.start()) return Unexpected(running.not_started());
         input.argv = call.argv;
         const Millis started = now();
         const BusOutput output = run_on_bus(bus, input);
@@ -253,7 +253,7 @@ Expected<RunRecord> execute_run(const RunInput& input, const AugurConfig& config
         input.for_revisor
             ? Step()
             : root.plan({.name = "registry", .after = record_step.unit(), .required = false});
-    if (!execute.start()) return Unexpected(stopped_error());
+    if (!execute.start()) return Unexpected(execute.not_started());
     const Millis started = now();
     AUGUR_TRY(const std::vector<RunResult> results,
               execute.guard(run_tests(bundle, repo_path, tests, bus, ids, execute)));
@@ -299,7 +299,7 @@ Expected<RunRecord> execute_run(const RunInput& input, const AugurConfig& config
         AUGUR_TRY([[maybe_unused]] const Done stored, put_record());
         return record;
     }
-    if (!record_step.start()) return Unexpected(stopped_error());
+    if (!record_step.start()) return Unexpected(record_step.not_started());
     AUGUR_TRY([[maybe_unused]] const Done stored,
               record_step.guard(because(put_record(), "write-failed", true)));
     record_step.done({{"runId", record.at("runId")},
