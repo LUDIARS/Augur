@@ -2,11 +2,13 @@
 #include "contracts/log_lines.hpp"
 
 #include "support/files.hpp"
+#include "support/ids.hpp"
 
 #include "lapilli/text.hpp"
 
 #include <algorithm>
 #include <cerrno>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <optional>
@@ -64,10 +66,22 @@ Expected<Done> read_lines(const std::string& path,
     return Done{};
 }
 
+// ファイルの更新時刻は、最後の行に付けた時計より少し遅れることがある
+constexpr std::chrono::minutes write_time_slack{1};
+
+std::optional<fs::file_time_type> oldest_write(const std::optional<std::string>& since) {
+    Millis at{0};
+    if (!since || !parse_iso(*since, at)) return std::nullopt;
+    const auto age = now() - at + write_time_slack;
+    return fs::file_time_type::clock::now() -
+           std::chrono::duration_cast<fs::file_time_type::duration>(age);
+}
+
 } // namespace
 
 Expected<Done> for_each_log_line(const std::string& logs_dir,
-                                 const std::function<void(std::string_view)>& line) {
+                                 const std::function<void(std::string_view)>& line,
+                                 const std::optional<std::string>& since) {
     std::error_code error;
     if (!fs::is_directory(to_path(logs_dir), error)) return Done{};
     std::vector<std::string> names;
@@ -85,9 +99,14 @@ Expected<Done> for_each_log_line(const std::string& logs_dir,
                                                           : error.message()) +
                    ", scandir '" + logs_dir + "'"));
     std::sort(names.begin(), names.end(), lapilli::text::JsLess{});
+    const std::optional<fs::file_time_type> oldest = oldest_write(since);
     for (const std::string& name : names) {
-        AUGUR_TRY([[maybe_unused]] const Done read,
-                  read_lines(from_path(to_path(logs_dir) / to_path(name)), line));
+        const fs::path path = to_path(logs_dir) / to_path(name);
+        if (oldest) {
+            const fs::file_time_type written = fs::last_write_time(path, error);
+            if (!error && written < *oldest) continue;
+        }
+        AUGUR_TRY([[maybe_unused]] const Done read, read_lines(from_path(path), line));
     }
     return Done{};
 }

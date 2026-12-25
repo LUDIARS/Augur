@@ -40,7 +40,7 @@ export async function collectContractSummary(
   const logsDir = resolveLogsDir(projectDir, options.logsDir);
   const markers = await options.markers(projectDir);
   const accumulator = createContractAccumulator(manifest.contracts, markers, options.window ?? {});
-  for await (const line of readWeaverLogLines(logsDir)) {
+  for await (const line of readWeaverLogLines(logsDir, options.window?.since)) {
     const event = normalizeContractEvent(line);
     if (event !== null) accumulator.add(event);
   }

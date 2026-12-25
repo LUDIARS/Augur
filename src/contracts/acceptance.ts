@@ -26,7 +26,7 @@ export class ContractAcceptanceError extends Error {
 }
 
 export function toAcceptanceReport(summary: ContractsSummary): AcceptanceItem[] {
-  assertFullSampling(summary);
+  assertFullSampling(summary.contracts);
   return summary.contracts.map((entry) => ({
     criterion: entry.criterion,
     met: entry.state === 'covered',
@@ -39,8 +39,8 @@ toAcceptanceReport = contract(toAcceptanceReport, { ...augurContract_85d03709, c
 // Sampling drops calls the runtime did make, so an `uncovered` under `sample < 1`
 // cannot be told apart from a function that was never reached. Rather than
 // report a `met` nobody can trust, acceptance refuses the manifest (§6.1).
-function assertFullSampling(summary: ContractsSummary): void {
-  const sampled = summary.contracts.filter((entry) => entry.sample < 1);
+export function assertFullSampling(contracts: ReadonlyArray<{ readonly id: string; readonly sample: number }>): void {
+  const sampled = contracts.filter((entry) => entry.sample < 1);
   if (sampled.length === 0) return;
   const listed = sampled.map((entry) => `${entry.id} (sample ${entry.sample})`).join(', ');
   throw new ContractAcceptanceError(

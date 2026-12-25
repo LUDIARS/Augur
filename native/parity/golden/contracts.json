@@ -374,6 +374,41 @@
   "[2] stdout": "violated  C-1    area                 calls 6     violations 4 (post=4) post: r11 | post: r13 | post: (no reason reported)\nuncovered C-2    Box.volume           calls 0     violations 0 (not-called)\nuncovered C-3    Box.label            calls 0     violations 0 (not-called)\nsummary: covered=0 violated=1 uncovered=2 (events matched=6 foreign=0 out-of-window=10 undated=9)\n",
   "[2] stderr": "warning: 9 contract event(s) had no readable timestamp\n"
  },
+ "report of a log last written before the window": {
+  "exit": "0",
+  "stdout": "{\n  \"project\": \"<ROOT>/repo\",\n  \"logs\": \"<ROOT>/logs\",\n  \"window\": {\n    \"since\": \"2026-01-02T00:00:00.000Z\",\n    \"until\": null\n  },\n  \"totals\": {\n    \"covered\": 0,\n    \"violated\": 0,\n    \"uncovered\": 2\n  },\n  \"diagnostics\": {\n    \"events\": 7,\n    \"matched\": 0,\n    \"foreign\": 7,\n    \"outOfWindow\": 0,\n    \"undated\": 0\n  },\n  \"contracts\": [\n    {\n      \"id\": \"C-1\",\n      \"criterion\": \"area を守る\",\n      \"symbol\": \"area\",\n      \"file\": \"src/shape.cpp\",\n      \"sample\": 1,\n      \"markerId\": null,\n      \"state\": \"uncovered\",\n      \"calls\": 0,\n      \"observed\": 0,\n      \"violations\": {\n        \"pre\": 0,\n        \"post\": 0,\n        \"postThrow\": 0,\n        \"invariant\": 0,\n        \"predicate\": 0\n      },\n      \"violationTotal\": 0,\n      \"latestReasons\": [],\n      \"firstSeen\": null,\n      \"lastSeen\": null,\n      \"uncoveredReason\": \"not-injected\"\n    },\n    {\n      \"id\": \"C-2\",\n      \"criterion\": \"Box.volume を守る\",\n      \"symbol\": \"Box.volume\",\n      \"file\": \"src/shape.cpp\",\n      \"sample\": 1,\n      \"markerId\": null,\n      \"state\": \"uncovered\",\n      \"calls\": 0,\n      \"observed\": 0,\n      \"violations\": {\n        \"pre\": 0,\n        \"post\": 0,\n        \"postThrow\": 0,\n        \"invariant\": 0,\n        \"predicate\": 0\n      },\n      \"violationTotal\": 0,\n      \"latestReasons\": [],\n      \"firstSeen\": null,\n      \"lastSeen\": null,\n      \"uncoveredReason\": \"not-injected\"\n    }\n  ]\n}\n",
+  "stderr": "",
+  "file repo/src/shape.cpp": "#include <cmath>\n#include \"shape.hpp\"\n\nnamespace geo {\nint area(int width, int height) {\n  return width * height; // 面積 😀\n}\n\nclass Box {\n public:\n  explicit Box(int side) : side_(side) {}\n  int volume() const { return side_ * side_ * side_; }\n  auto label(const char* name) const -> const char* { return name; }\n private:\n  int side_;\n};\n\nint overloaded(int x) { return x; }\nint overloaded(double x) { return static_cast<int>(x); }\nconstexpr int fixed(int x) { return x; }\n}  // namespace geo\n",
+  "file repo/include": null
+ },
+ "report without a log directory, text": {
+  "exit": "0",
+  "stdout": "unrecorded C-1    area                 src/shape.cpp\nunrecorded C-2    Box.volume           src/shape.cpp\nsummary: unrecorded: the contract log directory does not exist, so nothing was counted\n",
+  "stderr": "warning: contract log directory not found: <ROOT>/nowhere\n",
+  "file repo/src/shape.cpp": "#include <cmath>\n#include \"shape.hpp\"\n\nnamespace geo {\nint area(int width, int height) {\n  return width * height; // 面積 😀\n}\n\nclass Box {\n public:\n  explicit Box(int side) : side_(side) {}\n  int volume() const { return side_ * side_ * side_; }\n  auto label(const char* name) const -> const char* { return name; }\n private:\n  int side_;\n};\n\nint overloaded(int x) { return x; }\nint overloaded(double x) { return static_cast<int>(x); }\nconstexpr int fixed(int x) { return x; }\n}  // namespace geo\n",
+  "file repo/include": null
+ },
+ "report without a log directory, json": {
+  "exit": "0",
+  "stdout": "{\n  \"project\": \"<ROOT>/repo\",\n  \"logs\": \"<ROOT>/nowhere\",\n  \"window\": {\n    \"since\": null,\n    \"until\": null\n  },\n  \"totals\": null,\n  \"diagnostics\": null,\n  \"contracts\": [\n    {\n      \"id\": \"C-1\",\n      \"criterion\": \"area を守る\",\n      \"symbol\": \"area\",\n      \"file\": \"src/shape.cpp\",\n      \"sample\": 1,\n      \"markerId\": null,\n      \"state\": \"unrecorded\"\n    },\n    {\n      \"id\": \"C-2\",\n      \"criterion\": \"Box.volume を守る\",\n      \"symbol\": \"Box.volume\",\n      \"file\": \"src/shape.cpp\",\n      \"sample\": 1,\n      \"markerId\": null,\n      \"state\": \"unrecorded\"\n    }\n  ]\n}\n",
+  "stderr": "warning: contract log directory not found: <ROOT>/nowhere\n",
+  "file repo/src/shape.cpp": "#include <cmath>\n#include \"shape.hpp\"\n\nnamespace geo {\nint area(int width, int height) {\n  return width * height; // 面積 😀\n}\n\nclass Box {\n public:\n  explicit Box(int side) : side_(side) {}\n  int volume() const { return side_ * side_ * side_; }\n  auto label(const char* name) const -> const char* { return name; }\n private:\n  int side_;\n};\n\nint overloaded(int x) { return x; }\nint overloaded(double x) { return static_cast<int>(x); }\nconstexpr int fixed(int x) { return x; }\n}  // namespace geo\n",
+  "file repo/include": null
+ },
+ "report without a log directory, markdown": {
+  "exit": "0",
+  "stdout": "## Contracts\n\n| state | id | symbol | file |\n| --- | --- | --- | --- |\n| unrecorded | `C-1` | `area` | src/shape.cpp |\n| unrecorded | `C-2` | `Box.volume` | src/shape.cpp |\n\nsummary: unrecorded: the contract log directory does not exist, so nothing was counted\n",
+  "stderr": "warning: contract log directory not found: <ROOT>/nowhere\n",
+  "file repo/src/shape.cpp": "#include <cmath>\n#include \"shape.hpp\"\n\nnamespace geo {\nint area(int width, int height) {\n  return width * height; // 面積 😀\n}\n\nclass Box {\n public:\n  explicit Box(int side) : side_(side) {}\n  int volume() const { return side_ * side_ * side_; }\n  auto label(const char* name) const -> const char* { return name; }\n private:\n  int side_;\n};\n\nint overloaded(int x) { return x; }\nint overloaded(double x) { return static_cast<int>(x); }\nconstexpr int fixed(int x) { return x; }\n}  // namespace geo\n",
+  "file repo/include": null
+ },
+ "report without a log directory, acceptance": {
+  "exit": "0",
+  "stdout": "[\n  {\n    \"criterion\": \"area を守る\",\n    \"met\": false,\n    \"note\": \"unrecorded: the contract log directory does not exist, so nothing was counted\"\n  },\n  {\n    \"criterion\": \"Box.volume を守る\",\n    \"met\": false,\n    \"note\": \"unrecorded: the contract log directory does not exist, so nothing was counted\"\n  }\n]\n",
+  "stderr": "warning: contract log directory not found: <ROOT>/nowhere\n",
+  "file repo/src/shape.cpp": "#include <cmath>\n#include \"shape.hpp\"\n\nnamespace geo {\nint area(int width, int height) {\n  return width * height; // 面積 😀\n}\n\nclass Box {\n public:\n  explicit Box(int side) : side_(side) {}\n  int volume() const { return side_ * side_ * side_; }\n  auto label(const char* name) const -> const char* { return name; }\n private:\n  int side_;\n};\n\nint overloaded(int x) { return x; }\nint overloaded(double x) { return static_cast<int>(x); }\nconstexpr int fixed(int x) { return x; }\n}  // namespace geo\n",
+  "file repo/include": null
+ },
  "report json and markdown": {
   "exit": "1",
   "stdout": "",
@@ -411,7 +446,7 @@
  },
  "report without an inject manifest": {
   "exit": "0",
-  "stdout": "uncovered C-1    area                 calls 0     violations 0 (not-injected)\nuncovered C-2    Box.volume           calls 0     violations 0 (not-injected)\nsummary: covered=0 violated=0 uncovered=2 (events matched=0 foreign=0 out-of-window=0 undated=0)\n",
+  "stdout": "uncovered C-1    area                 calls 0     violations 0 (not-injected)\nuncovered C-2    Box.volume           calls 0     violations 0 (not-injected)\nsummary: covered=0 violated=0 uncovered=2 (events matched=0 foreign=7 out-of-window=0 undated=0)\n",
   "stderr": "",
   "file repo/src/shape.cpp": "#include <cmath>\n#include \"shape.hpp\"\n\nnamespace geo {\nint area(int width, int height) {\n  return width * height; // 面積 😀\n}\n\nclass Box {\n public:\n  explicit Box(int side) : side_(side) {}\n  int volume() const { return side_ * side_ * side_; }\n  auto label(const char* name) const -> const char* { return name; }\n private:\n  int side_;\n};\n\nint overloaded(int x) { return x; }\nint overloaded(double x) { return static_cast<int>(x); }\nconstexpr int fixed(int x) { return x; }\n}  // namespace geo\n",
   "file repo/include": null
@@ -835,7 +870,7 @@
  },
  "handover contracts report": {
   "exit": "0",
-  "stdout": "{\n  \"project\": \"<ROOT>/repo\",\n  \"logs\": \"<ROOT>/repo/logs\",\n  \"window\": {\n    \"since\": null,\n    \"until\": null\n  },\n  \"totals\": {\n    \"covered\": 0,\n    \"violated\": 0,\n    \"uncovered\": 1\n  },\n  \"diagnostics\": {\n    \"events\": 0,\n    \"matched\": 0,\n    \"foreign\": 0,\n    \"outOfWindow\": 0,\n    \"undated\": 0\n  },\n  \"contracts\": [\n    {\n      \"id\": \"C-1\",\n      \"criterion\": \"area を守る\",\n      \"symbol\": \"area\",\n      \"file\": \"src/area.ts\",\n      \"sample\": 1,\n      \"markerId\": null,\n      \"state\": \"uncovered\",\n      \"calls\": 0,\n      \"observed\": 0,\n      \"violations\": {\n        \"pre\": 0,\n        \"post\": 0,\n        \"postThrow\": 0,\n        \"invariant\": 0,\n        \"predicate\": 0\n      },\n      \"violationTotal\": 0,\n      \"latestReasons\": [],\n      \"firstSeen\": null,\n      \"lastSeen\": null,\n      \"uncoveredReason\": \"not-injected\"\n    }\n  ]\n}\n",
+  "stdout": "{\n  \"project\": \"<ROOT>/repo\",\n  \"logs\": \"<ROOT>/logs\",\n  \"window\": {\n    \"since\": null,\n    \"until\": null\n  },\n  \"totals\": {\n    \"covered\": 0,\n    \"violated\": 0,\n    \"uncovered\": 1\n  },\n  \"diagnostics\": {\n    \"events\": 0,\n    \"matched\": 0,\n    \"foreign\": 0,\n    \"outOfWindow\": 0,\n    \"undated\": 0\n  },\n  \"contracts\": [\n    {\n      \"id\": \"C-1\",\n      \"criterion\": \"area を守る\",\n      \"symbol\": \"area\",\n      \"file\": \"src/area.ts\",\n      \"sample\": 1,\n      \"markerId\": null,\n      \"state\": \"uncovered\",\n      \"calls\": 0,\n      \"observed\": 0,\n      \"violations\": {\n        \"pre\": 0,\n        \"post\": 0,\n        \"postThrow\": 0,\n        \"invariant\": 0,\n        \"predicate\": 0\n      },\n      \"violationTotal\": 0,\n      \"latestReasons\": [],\n      \"firstSeen\": null,\n      \"lastSeen\": null,\n      \"uncoveredReason\": \"not-injected\"\n    }\n  ]\n}\n",
   "stderr": "",
   "file repo/src/area.ts": "export function area(w: number, h: number): number {\n  return w * h;\n}\n",
   "file repo/include": null
