@@ -54,6 +54,7 @@ Optional variables by phase:
 - `AUGUR_DATA_DIR` — override the machine-local run cache directory
 - `AUGUR_ANATOMIA_DIR` — Anatomia checkout used for PR impact analysis (default `../Anatomia`)
 - `AUGUR_REVISOR_URL` — Revisor base URL used by `augur tests flag`
+- `AUGUR_REVISOR_TOKEN` — Revisor's workflow token, sent by `augur tests flag` to this machine only. Without it the flag is answered `not_supported` and everything else works. Never commit it
 - `AUGUR_LLM_PROVIDER`, `AUGUR_LLM_API_KEY`, `AUGUR_LLM_MODEL`, `AUGUR_LLM_TIMEOUT_MS` — Phase 4, see [LLM Assistance](../feature/llm-assistance.md)
 - `AUGUR_DB_PATH`, `AUGUR_RETENTION_DAYS` — Phase 5, see [Plan Persistence](../data/persistence.md)
 

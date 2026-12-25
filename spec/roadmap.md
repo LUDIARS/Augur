@@ -166,7 +166,7 @@ Revisor-side change and is independent.
 | T1 registry / bus / run / cache | `src/tests/`, `src/bus/`, `augur tests list\|register\|lint\|run\|report\|verdict\|flag\|runs\|sweep\|revive\|prune` | Registry round-trips byte-identically; bundle selection and retirement are deterministic under `--now`; `local` and `wrapper` buses run vitest and `command` runners without a shell; run cache honours retention |
 | T2 plan / author | `augur tests plan\|author`, Anatomia `pr-review` / `domains program` / `callers` intake, quota, incident intake, `session` and `claude-cli` authors | `blocked_by_domain` on unclassified anchors; same analysis + registry + config → same plan; quota replacement picks the oldest probation test; incident tests fail before the fix and pass after when `--before` is given |
 | T3 API / MCP | `augur serve` routes under `/v1/tests`, `augur mcp` (stdio), shared `src/operations/` | Every CLI verb maps to one operation; HTTP and MCP return the same JSON as `--json`; writes are loopback-only; concurrent runs on one worktree return 409 |
-| T4 Revisor flag | Revisor repository: `POST /api/local-prs/:id/verification`, derived effects in disposition / merge-risk / board | See [Revisor verification](./interface/revisor-verification.md) §5 |
+| T4 Revisor flag | Revisor repository: `POST /v1/local-prs/:id/verification`, derived effects in disposition / merge-risk / board | See [Revisor verification](./interface/revisor-verification.md) §5 |
 
 ## Phases C1–C5 — Live Contract Testing
 
