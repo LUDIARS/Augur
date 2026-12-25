@@ -6,6 +6,7 @@
 #include "contracts/manifest.hpp"
 #include "contracts/runtime.hpp"
 #include "support/error.hpp"
+#include "support/steps.hpp"
 
 #include <optional>
 #include <string>
@@ -30,6 +31,15 @@ Expected<ContractCollection> unrecorded_contracts(const std::string& project_dir
 Expected<ContractCollection> collect_contract_summary(const std::string& project_dir,
                                                       const std::optional<std::string>& logs_dir,
                                                       const ContractWindow& window);
+
+// 同じまとめを、途中の状態を知らせながら、記録を 4 つまで並べて読んで作る。記録のフォルダが
+// 無ければ誤り。acceptance は、受け入れの報告を作れない宣言 (間引く契約がある) を先に断る。
+// summary には、続きの単位を足す
+Expected<ContractCollection> collect_contracts_in_steps(const std::string& project_dir,
+                                                        const std::string& logs_dir,
+                                                        const ContractWindow& window,
+                                                        bool acceptance, const Step& root,
+                                                        std::optional<Step>& summary);
 
 // 実行時の写しと、比べる相手の雛形
 struct RuntimeTarget {

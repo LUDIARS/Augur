@@ -69,14 +69,42 @@ void ContractAccumulator::accumulate(Bucket& bucket, const ContractEvent& event,
         const auto at = std::find(phases.begin(), phases.end(), phase) - phases.begin();
         ++bucket.violations.at(static_cast<std::size_t>(at));
         bucket.reasons.push_back({event, index});
-        std::sort(bucket.reasons.begin(), bucket.reasons.end(), newer);
-        if (bucket.reasons.size() > latest_reasons) bucket.reasons.pop_back();
+        keep_latest(bucket);
     }
-    if (!event.observed_at) return;
-    if (!bucket.first_seen || *event.observed_at < *bucket.first_seen)
-        bucket.first_seen = event.observed_at;
-    if (!bucket.last_seen || *event.observed_at > *bucket.last_seen)
-        bucket.last_seen = event.observed_at;
+    widen(bucket, event.observed_at);
+}
+
+void ContractAccumulator::keep_latest(Bucket& bucket) {
+    std::sort(bucket.reasons.begin(), bucket.reasons.end(), newer);
+    if (bucket.reasons.size() > latest_reasons)
+        bucket.reasons.erase(bucket.reasons.begin() + latest_reasons, bucket.reasons.end());
+}
+
+void ContractAccumulator::widen(Bucket& bucket, const std::optional<std::string>& seen) {
+    if (!seen) return;
+    if (!bucket.first_seen || *seen < *bucket.first_seen) bucket.first_seen = seen;
+    if (!bucket.last_seen || *seen > *bucket.last_seen) bucket.last_seen = seen;
+}
+
+void ContractAccumulator::append(const ContractAccumulator& later) {
+    for (const auto& [id, added] : later.buckets_) {
+        Bucket& bucket = buckets_[id];
+        bucket.observed += added.observed;
+        for (std::size_t i = 0; i < bucket.violations.size(); ++i)
+            bucket.violations.at(i) += added.violations.at(i);
+        for (Reason reason : added.reasons) {
+            reason.index += events_;
+            bucket.reasons.push_back(std::move(reason));
+        }
+        keep_latest(bucket);
+        widen(bucket, added.first_seen);
+        widen(bucket, added.last_seen);
+    }
+    events_ += later.events_;
+    matched_ += later.matched_;
+    foreign_ += later.foreign_;
+    out_of_window_ += later.out_of_window_;
+    undated_ += later.undated_;
 }
 
 Json ContractAccumulator::summarize(const ContractEntry& contract) const {

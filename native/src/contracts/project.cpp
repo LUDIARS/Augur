@@ -36,7 +36,8 @@ Expected<Done> assert_contained(const fs::path& root, const fs::path& candidate,
                                 const std::string& repo_path) {
     const fs::path relative = candidate.lexically_relative(root);
     if (relative.empty() || *relative.begin() == "..")
-        return Unexpected(failed("contract path leaves project: " + repo_path));
+        return Unexpected(
+            because(failed("contract path leaves project: " + repo_path), "path-refused"));
     return Done{};
 }
 

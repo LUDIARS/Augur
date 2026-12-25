@@ -1,6 +1,7 @@
 // Domain: test-lifecycle
 // 途中の状態を返す操作のうち、テストの計画と作成のもの (spec/interface/test-operations.md)。
 #include "app/chain_operation.hpp"
+#include "authoring/latency.hpp"
 #include "authoring/operations.hpp"
 #include "authoring/patterns.hpp"
 #include "config/tests_config.hpp"
@@ -113,6 +114,39 @@ Prepared author_run(const Json& params, const Io& io) {
     });
 }
 
+Prepared latency_measure(const Json& params, const Io& io) {
+    const auto count = [](double most) {
+        return zod::optional(zod::number()->int_()->min(1)->max(most));
+    };
+    static const zod::SchemaPtr schema = zod::object({{"repo", zod::optional(text())},
+                                                      {"service", zod::optional(text())},
+                                                      {"iterations", count(1000)},
+                                                      {"thresholdMs", count(600000)},
+                                                      {"requestTimeoutMs", count(60000)}})
+                                             ->strict();
+    const auto checked = parse_with(*schema, params);
+    if (!checked) return refused(checked, bad_request);
+    authoring::LatencyOptions options;
+    if (const Json* service = member(params, "service"))
+        options.service = service->get<std::string>();
+    for (const auto& [key, target] : {std::pair{"iterations", &options.iterations},
+                                      std::pair{"thresholdMs", &options.threshold_ms},
+                                      std::pair{"requestTimeoutMs", &options.request_timeout_ms}})
+        if (const Json* value = member(params, key)) *target = value->get<double>();
+    const Json* repo = member(params, "repo");
+    const std::string path = resolve_path(io.cwd, repo == nullptr ? "." : repo->get<std::string>());
+    return ChainWork([path, options, home = io.home](Step& root) -> Expected<Json> {
+        Anatomia anatomia = Anatomia::locate(home);
+        anatomia.stop = root.stop();
+        authoring::LatencyCheckDependencies dependencies;
+        dependencies.entrypoints = [&](const std::string& at) { return anatomia.entrypoints(at); };
+        dependencies.probe.get = authoring::http_get_until(root.stop());
+        dependencies.probe.stop = root.stop();
+        AUGUR_TRY(const Json report, authoring::check_latency(path, options, dependencies, root));
+        return authoring::latency_counts(report);
+    });
+}
+
 constexpr std::array operations_table{ChainOperation{.name = "test.plan.create",
                                                      .root = "test-plan",
                                                      .timeout_ms = 1200000,
@@ -124,7 +158,14 @@ constexpr std::array operations_table{ChainOperation{.name = "test.plan.create",
                                                      .timeout_ms = 7200000,
                                                      .required_units = 3,
                                                      .required_depth = 2,
-                                                     .prepare = author_run}};
+                                                     .prepare = author_run},
+                                      ChainOperation{.name = "service.latency.measure",
+                                                     .root = "latency",
+                                                     .timeout_ms = 3600000,
+                                                     .read_only = true,
+                                                     .required_units = 5,
+                                                     .required_depth = 3,
+                                                     .prepare = latency_measure}};
 
 } // namespace
 

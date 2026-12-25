@@ -19,6 +19,8 @@ struct ContractSelection {
     std::optional<std::string> diff_base; // この版から増えた関数だけ (Anatomia に聞く)
     std::optional<std::string> analysis_file; // すでにある Anatomia の結果を使う
     bool include_existing = false;            // 上の 2 つより強い
+    // diff_base で、もう聞いてある答え。あれば聞き直さない
+    const zod::Json* review = nullptr;
 };
 
 // 失敗の文は ZodError#message の形。home は diff_base で Anatomia を探すときだけ使う

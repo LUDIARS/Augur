@@ -1,6 +1,7 @@
 // Domain: test-lifecycle
 #pragma once
 // fetch(url) の GET のうち、この部で使う分。失敗の文は Node の fetch と同じにする。
+#include <atomic>
 #include <chrono>
 #include <functional>
 #include <optional>
@@ -17,5 +18,7 @@ struct HttpAnswer {
 using HttpGet = std::function<HttpAnswer(const std::string& url, std::chrono::milliseconds timeout,
                                          bool keep_body)>;
 HttpAnswer http_get(const std::string& url, std::chrono::milliseconds timeout, bool keep_body);
+// stop が真になったら、待つのをやめる http_get
+HttpGet http_get_until(const std::atomic<bool>* stop);
 
 } // namespace augur::authoring
