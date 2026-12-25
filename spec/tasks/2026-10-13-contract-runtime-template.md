@@ -43,6 +43,8 @@ Actio: 2db40424-fe82-44f8-9449-39c59db7c400. Human instruction (2026-11-06): 「
 
 `test/contracts/runtime-cpp.test.ts` compiles `test/contracts/cpp-runtime/driver.cpp` (`CXX`, else g++/clang++, else MSVC via vswhere + vcvars64, all with warnings as errors) and runs the rotation suite's scenarios with one process per call. Without a compiler the suite skips and says why.
 
+The copy is built with the settings of the repository it lands in, so the header stays silent under the strictest shared set (`ludiars_cxx_enable_strict_warnings` with warnings as errors). `native/tests/contracts/runtime_shapes.cpp` instantiates every shape under it: Clang and clang-cl in the CMake build, and cl in the Windows job. A repository that switched warnings off for its copy can drop that after `augur contracts runtime sync`.
+
 ## Daily rotation
 
 - Day boundary: JST (UTC+9, no DST). Operators and hosts read logs on the Japanese calendar; a UTC boundary would cut their day at 09:00.

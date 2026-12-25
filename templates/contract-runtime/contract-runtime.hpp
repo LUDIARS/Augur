@@ -215,7 +215,7 @@ inline std::int64_t retention_days() {
 
 inline std::string json_string(const std::string& value) {
   std::string out = "\"";
-  for (const unsigned char c : value) {
+  for (const char c : value) {
     switch (c) {
       case '"': out += "\\\""; break;
       case '\\': out += "\\\\"; break;
@@ -225,12 +225,12 @@ inline std::string json_string(const std::string& value) {
       case '\r': out += "\\r"; break;
       case '\t': out += "\\t"; break;
       default:
-        if (c < 0x20) {
+        if (const auto byte = static_cast<unsigned char>(c); byte < 0x20) {
           char escaped[8];
-          std::snprintf(escaped, sizeof escaped, "\\u%04x", c);
+          std::snprintf(escaped, sizeof escaped, "\\u%04x", static_cast<unsigned>(byte));
           out += escaped;
         } else {
-          out += static_cast<char>(c);
+          out += c;
         }
     }
   }
@@ -372,7 +372,11 @@ inline void rotate_if_stale(const std::filesystem::path& directory, const std::f
 // 警告をエラーにする構成でビルドを止める) なので、char8_t がある処理系では u8string から作る。
 inline std::filesystem::path utf8_path(const std::string& text) {
 #if defined(__cpp_char8_t)
-  return std::filesystem::path(std::u8string(text.begin(), text.end()));
+  // 1 文字ずつ明示して変える。範囲から作ると、MSVC がヘッダーの中の符号の変換を警告する
+  std::u8string name;
+  name.reserve(text.size());
+  for (const char unit : text) name.push_back(static_cast<char8_t>(unit));
+  return std::filesystem::path(name);
 #else
   return std::filesystem::u8path(text);
 #endif
@@ -438,8 +442,10 @@ inline Context with(Context context, const char* phase, const std::string* reaso
   return context;
 }
 
+// MSVC reports a parameter that only the discarded branch of `if constexpr` reads (C4100).
 template <class Pre, class... Args>
-std::optional<std::string> check_pre(const Pre& pre, const Context& context, Args&... args) {
+std::optional<std::string> check_pre([[maybe_unused]] const Pre& pre, [[maybe_unused]] const Context& context,
+                                     [[maybe_unused]] Args&... args) {
   if constexpr (std::is_same_v<Pre, NoPredicate>) {
     return std::nullopt;
   } else {
@@ -454,7 +460,8 @@ std::optional<std::string> check_pre(const Pre& pre, const Context& context, Arg
 }
 
 template <class Post, class Call>
-void observe(const Context& context, const std::optional<std::string>& pre_reason, double sample, Call&& call_post) {
+void observe(const Context& context, const std::optional<std::string>& pre_reason, double sample,
+             [[maybe_unused]] Call&& call_post) {
   try {
     std::optional<std::string> post_reason;
     if constexpr (!std::is_same_v<Post, NoPredicate>) post_reason = failure(call_post());

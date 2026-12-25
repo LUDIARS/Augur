@@ -20,8 +20,18 @@ if(BUILD_TESTING)
     else()
       target_compile_options(${name} PRIVATE -Wall -Wextra -Werror)
     endif()
+    ludiars_cxx_enable_strict_warnings(${name})
   endfunction()
   augur_contract_program(contract_runtime_driver "${augur_root}/test/contracts/cpp-runtime/driver.cpp")
+  # 雛形は写した先の標準で組み立てられる (C++17 と C++23 で本体が一部変わる)
+  foreach(standard IN ITEMS 17 23)
+    add_library(contract_runtime_shapes_${standard} OBJECT "${PROJECT_SOURCE_DIR}/tests/contracts/runtime_shapes.cpp")
+    set_target_properties(contract_runtime_shapes_${standard} PROPERTIES
+      CXX_STANDARD ${standard} CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS OFF)
+    target_link_libraries(contract_runtime_shapes_${standard} PRIVATE ludiars_cxx_warnings)
+    ludiars_cxx_mark_warnings_compliant(contract_runtime_shapes_${standard})
+    ludiars_cxx_enable_strict_warnings(contract_runtime_shapes_${standard})
+  endforeach()
 
   # 小さなリポを写し、できたばかりの augur で契約を差し込んでから組み立てる
   set(fixture "${PROJECT_SOURCE_DIR}/tests/contracts/wrapped")
