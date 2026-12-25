@@ -6,6 +6,7 @@
 #include "support/zod.hpp"
 
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -18,6 +19,10 @@ struct Error {
     int exit_code = 2;
     // 入力の検査で落ちたとき (Node 版の ZodError)。CLI は最初の 1 件だけを "項目: 理由" で見せる
     std::vector<zod::Issue> issues;
+    // 途中の状態を知らせるときの理由の名前 ("bundle-empty" など。spec/interface/ の
+    // 「失敗の理由」)。CLI の文面と終了コードには使わない
+    std::string reason = {};
+    bool retryable = false; // 同じ頼みを、直さずにやり直してよい
 };
 
 // Node 版で投げる型との対応: UsageError → usage、ZodError → invalid、exitCode を持つ Error →
@@ -27,6 +32,14 @@ inline Error failed(std::string message, int exit_code = 2) {
 }
 inline Error usage(std::string message) { return {std::move(message), 1, {}}; }
 Error invalid(std::vector<zod::Issue> issues);
+// 理由の名前を付ける。もう付いていれば、元のままにする
+inline Error because(Error error, std::string_view reason, bool retryable = false) {
+    if (error.reason.empty()) {
+        error.reason = reason;
+        error.retryable = retryable;
+    }
+    return error;
+}
 
 template <class T>
 using Expected = BasicExpected<T, Error>;
@@ -43,6 +56,12 @@ struct Done {}; // 値の無い成功
     declaration = std::move(result).value()
 #define AUGUR_TRY(declaration, expression) \
     AUGUR_TRY_IMPL(AUGUR_TRY_CONCAT(augur_try_, __LINE__), declaration, expression)
+
+template <class T>
+Expected<T> because(Expected<T> result, std::string_view reason, bool retryable = false) {
+    if (result) return result;
+    return Unexpected(because(result.error(), reason, retryable));
+}
 
 // 検査で落ちたときの文を、最初の 1 件 ("項目: 理由") ではなく ZodError#message にしたもの。
 // Node 版が Error#message をそのまま使う所のため

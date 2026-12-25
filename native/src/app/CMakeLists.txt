@@ -1,7 +1,24 @@
+if(WIN32)
+  set(augur_channel chain_channel_win.cpp)
+else()
+  set(augur_channel chain_channel_posix.cpp)
+endif()
 augur_add_unit(app
-  SOURCES args.cpp cli.cpp handover.cpp
-  LINK augur_config augur_planning augur_ledger augur_authoring augur_contracts augur_mcp)
+  SOURCES args.cpp chain.cpp chain_session.cpp ${augur_channel} cli.cpp handover.cpp
+  LINK portus::portus augur_config augur_planning augur_ledger augur_authoring augur_contracts augur_mcp)
 augur_add_test(app args)
+augur_add_test(app chain)
+if(BUILD_TESTING)
+  find_program(AUGUR_NODE node)
+  if(AUGUR_NODE)
+    add_executable(augur_chain_sample "${PROJECT_SOURCE_DIR}/tests/app/chain_sample.cpp")
+    augur_configure(augur_chain_sample)
+    target_link_libraries(augur_chain_sample PRIVATE augur_app)
+    add_test(NAME app.chain_process
+      COMMAND ${AUGUR_NODE} "${PROJECT_SOURCE_DIR}/tests/app/chain_process.mjs" $<TARGET_FILE:augur_chain_sample>)
+    set_tests_properties(app.chain_process PROPERTIES LABELS app TIMEOUT 120)
+  endif()
+endif()
 
 add_executable(augur main.cpp)
 augur_configure(augur)

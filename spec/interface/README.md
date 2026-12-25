@@ -15,6 +15,7 @@ Augur の外から呼ばれる口の全部を載せる。書き方は AIFormat �
 | [common.md](./common.md) | チェーンで返す操作の共通の決まり。認証、エラー、大きさ、共通の単位 `impact` |
 | [test-operations.md](./test-operations.md) | 試験の計画、作成、実行、報告 |
 | [contract-operations.md](./contract-operations.md) | 契約の観測と差し込み |
+| [chain-cli.md](./chain-cli.md) | 途中の状態を一行ずつ返す入口 `augur chain`。C++ 版だけが持つ |
 | [cli.md](./cli.md)、[tests-cli.md](./tests-cli.md)、[inject-cli.md](./inject-cli.md)、[review-plan-cli.md](./review-plan-cli.md) | 今ある CLI の動き |
 | [execution-plan.md](./execution-plan.md) | Revisor が動かす実行計画の形 |
 | [http-api.md](./http-api.md)、[tests-api.md](./tests-api.md) | 今ある HTTP と MCP の動き |

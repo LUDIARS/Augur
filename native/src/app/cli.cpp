@@ -1,4 +1,5 @@
 // Domain: service-runtime
+#include "app/chain_operation.hpp"
 #include "app/command.hpp"
 #include "app/handover.hpp"
 #include "support/files.hpp"
@@ -30,8 +31,8 @@ Common options:
 )";
 
 // 最初の語が選ぶ入口。語の後ろの読み方が違う 3 つは、残りの argv を読み直す
-constexpr std::array<std::string_view, 7> top_level{"plan",  "review-plan", "inject", "contracts",
-                                                    "tests", "serve",       "mcp"};
+constexpr std::array<std::string_view, 8> top_level{"plan",  "review-plan", "inject", "contracts",
+                                                    "tests", "serve",       "mcp",    "chain"};
 constexpr std::array<std::string_view, 19> tests_verbs{
     "list",      "show",   "register", "lint",   "plan",    "author", "run",
     "exec-plan", "ingest", "seal",     "report", "verdict", "flag",   "evidence",
@@ -44,6 +45,9 @@ const Command* find_command(std::string_view name) {
             if (command.name == name) return &command;
     return nullptr;
 }
+
+// 途中の状態を返す操作 (spec/interface/chain-cli.md)。Node 版には無いので、usage には出さない
+std::vector<ChainOperation> chain_operations() { return {}; }
 
 Expected<int> dispatch(const Args& first, const std::vector<std::string>& argv, const Io& io) {
     std::string name = *first.command;
@@ -73,6 +77,8 @@ Expected<int> dispatch(const Args& first, const std::vector<std::string>& argv, 
         name += " " + verb;
     } else if (name == "inject") {
         invocation.argv = {argv.begin() + 1, argv.end()};
+    } else if (name == "chain") {
+        return serve_chain(chain_operations(), invocation, io);
     }
     const Command* command = find_command(name);
     if (command == nullptr ||

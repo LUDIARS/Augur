@@ -4,7 +4,7 @@ name: native
 on:
   push:
     branches: [main]
-    paths: &native ["native/**", "bin/**", "templates/**", "lib/lapilli", ".github/workflows/native.yml"]
+    paths: &native ["native/**", "bin/**", "templates/**", "lib/lapilli", "lib/portus", ".github/workflows/native.yml"]
   pull_request:
     paths: *native
 

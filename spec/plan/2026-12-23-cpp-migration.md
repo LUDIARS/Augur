@@ -80,10 +80,11 @@ native/
 | nlohmann_json | 3.11.3 | Lapilli の JSON。Lapilli が固定 |
 | Boost | 1.87.0 | Lapilli の通信部分だけ。Lapilli が固定 |
 | OpenSSL | 3 | sha、HTTPS |
+| Portus | `4484da0` | 途中の状態を返す入口 (`augur chain`) のチェーンの部品だけ。Lorica は Lapilli が持ってきたものを使う |
 | SQLite | 3.47.2 | 実行記録。Excubitor と同じ固定。Lapilli の `cpp/sqlite` を上に載せる。配布元 sqlite.org に届かないビルド機では `-DAUGUR_SYSTEM_SQLITE=ON` で OS のものを使う（クラウドがそう） |
 | tree-sitter | 本体 0.25.10、C++ 文法 0.20.5 | C++ への契約の差し込み。Anatomia と同じ固定で、今の wasm 版とも同じ版 |
 
-HTTP サーバは D2 で移さないなら要らないので、Portus は使わない。D2 を「移す」にしたら Lapilli の HTTP サーバを使う（部品は増えない）。ICU・正規表現の部品・YAML の部品は入れない。
+HTTP サーバは D2 で移さないなら要らない。D2 を「移す」にしたら Lapilli の HTTP サーバを使う（部品は増えない）。ICU・正規表現の部品・YAML の部品は入れない。
 
 `lib/lapilli` の固定を `f4aa7d5` から `33c28e7` へ上げた。TS 側が読む `packages/one-shot` は両者で同じ中身。
 

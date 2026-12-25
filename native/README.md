@@ -9,7 +9,7 @@ Augur の C++ 版。計画は [spec/plan/2026-12-23-cpp-migration.md](../spec/pl
 clang 18 以上 (Windows は clang-cl)、CMake 3.24 以上、Ninja、OpenSSL 3 の開発用部品が要る。ほかの部品は固定した版を取ってくる。
 
 ```sh
-git submodule update --init lib/lapilli
+git submodule update --init lib/lapilli lib/portus
 cd native
 cmake --preset ninja-dev
 cmake --build --preset ninja-dev
