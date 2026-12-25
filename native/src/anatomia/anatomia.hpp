@@ -14,6 +14,7 @@
 
 namespace augur {
 
+// Thread-safety: thread-compatible。stop の指す旗だけは、別のスレッドから立ててよい
 struct Anatomia {
     std::string directory; // AUGUR_ANATOMIA_DIR、無ければ Augur の隣
     // 1 回の起動にかけてよい時間。4,810 ファイルの解析が 2 分だった

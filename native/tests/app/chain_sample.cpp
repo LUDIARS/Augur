@@ -45,6 +45,7 @@ constexpr std::array operations{augur::ChainOperation{
 
 } // namespace
 
+// NOLINTNEXTLINE(cpp-rules-C3.2): chain_process.mjs が起動する相手役で、試験そのものではない (§C3.2)
 int main() {
     augur::Io io;
     io.err = [](std::string_view text) { std::fwrite(text.data(), 1, text.size(), stderr); };
