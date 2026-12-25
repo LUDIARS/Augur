@@ -215,7 +215,7 @@ inline std::int64_t retention_days() {
 
 inline std::string json_string(const std::string& value) {
   std::string out = "\"";
-  for (const unsigned char c : value) {
+  for (const char c : value) {
     switch (c) {
       case '"': out += "\\\""; break;
       case '\\': out += "\\\\"; break;
@@ -225,12 +225,12 @@ inline std::string json_string(const std::string& value) {
       case '\r': out += "\\r"; break;
       case '\t': out += "\\t"; break;
       default:
-        if (c < 0x20) {
+        if (const auto byte = static_cast<unsigned char>(c); byte < 0x20) {
           char escaped[8];
-          std::snprintf(escaped, sizeof escaped, "\\u%04x", c);
+          std::snprintf(escaped, sizeof escaped, "\\u%04x", static_cast<unsigned>(byte));
           out += escaped;
         } else {
-          out += static_cast<char>(c);
+          out += c;
         }
     }
   }
@@ -438,8 +438,10 @@ inline Context with(Context context, const char* phase, const std::string* reaso
   return context;
 }
 
+// MSVC reports a parameter that only the discarded branch of `if constexpr` reads (C4100).
 template <class Pre, class... Args>
-std::optional<std::string> check_pre(const Pre& pre, const Context& context, Args&... args) {
+std::optional<std::string> check_pre([[maybe_unused]] const Pre& pre, [[maybe_unused]] const Context& context,
+                                     [[maybe_unused]] Args&... args) {
   if constexpr (std::is_same_v<Pre, NoPredicate>) {
     return std::nullopt;
   } else {
@@ -454,7 +456,8 @@ std::optional<std::string> check_pre(const Pre& pre, const Context& context, Arg
 }
 
 template <class Post, class Call>
-void observe(const Context& context, const std::optional<std::string>& pre_reason, double sample, Call&& call_post) {
+void observe(const Context& context, const std::optional<std::string>& pre_reason, double sample,
+             [[maybe_unused]] Call&& call_post) {
   try {
     std::optional<std::string> post_reason;
     if constexpr (!std::is_same_v<Post, NoPredicate>) post_reason = failure(call_post());
