@@ -89,7 +89,7 @@ neco 指示の 6 ステップを、担当・Augur の操作・受け渡すデー
 | 3 | テスト計画・作成 | Augur | `augur tests plan` → `TestPlan` (targets + quota 判定)。`augur tests author` → テストファイル + 台帳エントリ (`candidate`)。生成後に 1 回実行して `active` 化 |
 | 4 | テスト実行 | Augur | `augur tests run --bundle pr --head <sha> --bus <name>` → `RunRecord` (キャッシュ)。バンドル = PR 影響ドメインのテスト ∪ `always` テスト |
 | 5 | 判断 | セッション LLM・人間 | `augur tests report <runId>` を読み、`augur tests verdict <runId> --accept\|--reject --by <who> [--note]`。判断は `Verdict` として run に紐づく |
-| 6 | フラグ | Augur / Revisor | `augur tests flag <runId>` → Revisor `POST /api/local-prs/:id/verification` (→ interface/revisor-verification.md)。Revisor は `externalVerification` を記録し、動作確認要否スコアから差し引く |
+| 6 | フラグ | Augur / Revisor | `augur tests flag <runId>` → Revisor `POST /v1/local-prs/:id/verification` (→ interface/revisor-verification.md)。Revisor は `externalVerification` を記録し、動作確認要否スコアから差し引く |
 
 運用障害からの強化 (neco 指示後半) は 2〜3 の別入口: `augur tests plan --incident <file>`
 (→ feature/test-authoring.md §4)。入力は問題ログ / Vestigium JSONL / 失敗した RunRecord。
@@ -112,7 +112,7 @@ neco 指示の 6 ステップを、担当・Augur の操作・受け渡すデー
 | **T1 台帳・バス・実行・キャッシュ** | `src/tests/` (registry / store)、`src/bus/` (local + wrapper)、`augur tests list\|run\|report\|verdict\|sweep`、`.augur/` ストア、退役ポリシー | feature/test-lifecycle.md, data/test-registry.md, interface/tests-cli.md |
 | **T2 計画・作成** | `augur tests plan\|author`、Anatomia `pr-review` / `callers` の取り込み、quota 判定、incident 入口、`session` / `claude-cli` 生成器 | feature/test-authoring.md |
 | **T3 API / MCP** | `augur serve` (HTTP) と `augur mcp` (stdio)、operations 層の共有、Excubitor catalog 再登録 | interface/tests-api.md |
-| **T4 Revisor フラグ** | Revisor リポ: `POST /api/local-prs/:id/verification`、`externalVerification` 記録、merge-risk / pr-disposition 反映、board 表示。Augur 側 `augur tests flag` は T1 の CLI に含む (Revisor 未対応時は 404 を `not_supported` として報告) | interface/revisor-verification.md |
+| **T4 Revisor フラグ** | Revisor リポ: `POST /v1/local-prs/:id/verification`、`externalVerification` 記録、merge-risk / pr-disposition 反映、board 表示。Augur 側 `augur tests flag` は T1 の CLI に含む (Revisor 未対応時は 404 を `not_supported` として報告) | interface/revisor-verification.md |
 
 T1 と T4 は独立 (並行可)。T2 / T3 は T1 の `src/tests/` に依存する。
 

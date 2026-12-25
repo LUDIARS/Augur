@@ -69,12 +69,21 @@ Json items_of(const Json& value) {
     return Json::array();
 }
 
+// token は Revisor の書く口を全部通すので、Revisor が待つこの PC の外へは送らない。
+// 読めない URL は、fetch の誤りに任せる
+bool leaves_this_machine(const std::string& base) {
+    const auto url = lapilli::url::parse(base);
+    return url && url->hostname != "localhost" && url->hostname != "[::1]" &&
+           !(url->hostname.starts_with("127.") &&
+             url->hostname.find_first_not_of("0123456789.") == std::string::npos);
+}
+
 // "#12" の形なら、開いている PR から探して Revisor の id に直す
 Expected<std::string> resolve_pull_request(const std::string& base, const std::string& value) {
     const auto wanted = short_number(value);
     if (!wanted) return value;
     AUGUR_TRY(const HttpReply reply,
-              http_fetch("GET", base + "/api/local-prs?view=summary&state=open"));
+              http_fetch("GET", base + "/v1/local-prs?view=summary&state=open"));
     if (!reply.ok())
         return Unexpected(failed("could not resolve " + value + ": Revisor returned " +
                                  std::to_string(reply.status)));
@@ -154,22 +163,35 @@ Expected<Done> check_flaggable(const RunRecord& run) {
     return Done{};
 }
 
-Json flag_run(const RunRecord& run, const std::string& pull_request, const std::string& revisor_url,
+Json flag_run(const RunRecord& run, const std::string& pull_request, const RevisorAddress& revisor,
               const std::optional<Json>& contracts) {
-    const std::string base =
-        revisor_url.ends_with('/') ? revisor_url.substr(0, revisor_url.size() - 1) : revisor_url;
+    std::string base = revisor.url;
+    if (base.ends_with('/')) base.pop_back();
     const std::string at = to_iso(now());
     const auto result = [&](const std::string& id, const char* outcome, const std::string& detail) {
         Json flag{{"target", "revisor"}, {"pullRequestId", id}, {"at", at}, {"outcome", outcome}};
         if (!detail.empty()) flag["detail"] = js_cut(detail, 0, 2000);
         return flag;
     };
+    const std::string token = lapilli::text::js_trim(revisor.token);
+    if (token.empty())
+        return result(pull_request, "not_supported",
+                      "not recorded in Revisor: AUGUR_REVISOR_TOKEN is not set");
+    if (!std::all_of(token.begin(), token.end(), [](char c) { return c > ' ' && c <= '~'; }))
+        return result(
+            pull_request, "error",
+            "not recorded in Revisor: AUGUR_REVISOR_TOKEN holds characters a token cannot "
+            "have");
+    if (leaves_this_machine(base))
+        return result(pull_request, "error",
+                      "not recorded in Revisor: the workflow token is sent only to this machine "
+                      "(localhost, 127.0.0.0/8, [::1])");
     const auto id = resolve_pull_request(base, pull_request);
     if (!id) return result(pull_request, "rejected", id.error().message);
     const auto reply = http_fetch(
         "POST",
-        base + "/api/local-prs/" + lapilli::url::encode_uri_component(id.value()) + "/verification",
-        verification_body(run, contracts));
+        base + "/v1/local-prs/" + lapilli::url::encode_uri_component(id.value()) + "/verification",
+        verification_body(run, contracts), {{"authorization", "Bearer " + token}});
     if (!reply) return result(id.value(), "error", reply.error().message);
     if (reply->ok()) return result(id.value(), "ok", "");
     if (reply->status == 404 && !answered_by_contract(reply.value()))

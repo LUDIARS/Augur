@@ -54,7 +54,7 @@ const withPlan = { setup: (box) => {
 
 const accepted = { verdict: { decision: "accept", by: "neco", at } };
 const flagged = (name, reply, overrides = accepted, pullRequestId = "12") => call(`flag ${name}`, "flag", { runId: RUN, pullRequestId }, {
-  setup: async (box) => { stored(box, overrides); box.env.AUGUR_REVISOR_URL = await service(box, { "POST /api/local-prs/12/verification": reply }); },
+  setup: async (box) => { stored(box, overrides); box.env.AUGUR_REVISOR_URL = await service(box, { "POST /v1/local-prs/12/verification": reply }); },
   files: [...files, "requests.json"], teardown: closeService, mask: portMask,
 });
 const hello = (name, params) => mcp(`initialize ${name}`, [request(1, "initialize", params)]);
