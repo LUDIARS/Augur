@@ -84,6 +84,21 @@ LAPILLI_TEST("塊の境目で分かれた文字も化けない") {
                                 {{"PATH", "/usr/bin:/bin"}},
                                 20000};
 #ifndef _WIN32
-    LAPILLI_CHECK_EQ(augur::run_on_bus(local, input).value().out, std::string("あ"));
+    LAPILLI_CHECK_EQ(augur::run_on_bus(local, input).out, std::string("あ"));
+#endif
+}
+
+LAPILLI_TEST("出しすぎた runner は止めて error にし、起動できない runner も結果で返す") {
+    const augur::BusConfig local;
+    augur::BusInput input{"/", {""}, {{"PATH", "/usr/bin:/bin"}}, 20000};
+    const augur::BusOutput empty = augur::run_on_bus(local, input);
+    LAPILLI_CHECK(!empty.exit_code);
+    LAPILLI_CHECK_EQ(empty.err, std::string("bus argv must not be empty"));
+#ifndef _WIN32
+    input.argv = {"sh", "-c", "echo note >&2; yes; echo end"};
+    const augur::BusOutput loud = augur::run_on_bus(local, input);
+    LAPILLI_CHECK(loud.output_limit && !loud.timed_out && !loud.exit_code);
+    LAPILLI_CHECK(loud.out.size() <= (64U << 20U));
+    LAPILLI_CHECK(augur::stop_reason(loud) == "runner output exceeded 64 MiB");
 #endif
 }

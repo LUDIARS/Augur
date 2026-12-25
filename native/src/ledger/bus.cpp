@@ -4,7 +4,6 @@
 #include "support/files.hpp"
 #include "support/js_text.hpp"
 
-#include "lapilli/budget.hpp"
 #include "lapilli/text.hpp"
 
 #include <algorithm>
@@ -108,13 +107,16 @@ std::vector<std::string> expand_wrapper(const std::vector<std::string>& command,
     return out;
 }
 
-Expected<BusOutput> run_on_bus(const BusConfig& bus, const BusInput& input) {
+BusOutput run_on_bus(const BusConfig& bus, const BusInput& input) {
     process::Spec spec;
     spec.argv = bus.type == BusConfig::Type::local
                     ? input.argv
                     : expand_wrapper(bus.command, input.argv, input.cwd);
-    if (spec.argv.empty() || spec.argv[0].empty())
-        return Unexpected(failed("bus argv must not be empty"));
+    BusOutput output;
+    if (spec.argv.empty() || spec.argv[0].empty()) {
+        output.err = "bus argv must not be empty";
+        return output;
+    }
     for (std::string& part : spec.argv) part = to_well_formed(std::move(part));
     spec.cwd = to_path(input.cwd);
     spec.env_mode = process::EnvMode::replace;
@@ -124,14 +126,16 @@ Expected<BusOutput> run_on_bus(const BusConfig& bus, const BusInput& input) {
         std::chrono::milliseconds(input.timeout_ms > std::numeric_limits<std::int32_t>::max()
                                       ? 1
                                       : static_cast<long long>(input.timeout_ms));
-    spec.max_stdout = spec.max_stderr = lapilli::unlimited;
+    spec.max_stdout = 64U << 20U;
+    spec.max_stderr = 1U << 20U;
+    spec.stderr_tail_only = true;
 
     process::Result result = process::run(spec);
     if (result.spawn_error && result.spawn_error->errno_name == "ENOEXEC")
         if (const auto shell = through_shell(spec)) result = process::run(*shell);
 
-    BusOutput output;
     output.timed_out = result.timed_out;
+    output.output_limit = result.output_overflow;
     output.out = lapilli::text::sanitize_utf8(result.out);
     output.err = lapilli::text::sanitize_utf8(result.err);
     if (result.spawn_error) {
@@ -143,7 +147,7 @@ Expected<BusOutput> run_on_bus(const BusConfig& bus, const BusInput& input) {
         if (program) output.exit_code = -1;
         output.err = name.empty() ? result.spawn_error->message
                                   : "spawn " + (program ? spec.argv[0] + " " : "") + name;
-    } else if (!result.timed_out && result.signal == 0) {
+    } else if (!result.timed_out && !result.output_overflow && result.signal == 0) {
         output.exit_code = result.exit_code;
     }
     return output;

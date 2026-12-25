@@ -491,6 +491,11 @@ export default [
     },
   }),
   verb("run an empty command", ["run", "--bundle", "all"], { setup: commands([["empty", [""]]]) }),
+  verb("run three runners when the second cannot start", ["run", "--bundle", "all", "--json"], {
+    setup: commands([["first", undefined, { runner: "cargo" }], ["second", [""]], ["third", undefined, { runner: "gtest" }]],
+      { runners: { cargo: { command: SHOW }, gtest: { command: SHOW } } }),
+  }),
+  verb("run prints more than the limit", ["run", "--bundle", "all", "--json"], { setup: commands([["loud", ["sh", "-c", "head -c 70000000 /dev/zero | tr '\\0' x"]]]) }),
   verb("run the other runners", ["run", "--bundle", "all", "--json"], {
     setup: commands(["cargo", "gtest", "unity"].flatMap((runner) => [
       [`${runner} by name`, undefined, { runner }],

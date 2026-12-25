@@ -4,6 +4,7 @@
 // Anatomia 側も C++ へ移行中なので、入口が変わったら直すのはこの 1 か所にする。
 #include "support/error.hpp"
 
+#include <chrono>
 #include <map>
 #include <optional>
 #include <string>
@@ -13,6 +14,8 @@ namespace augur {
 
 struct Anatomia {
     std::string directory; // AUGUR_ANATOMIA_DIR、無ければ Augur の隣
+    // 1 回の起動にかけてよい時間。4,810 ファイルの解析が 2 分だった
+    std::chrono::milliseconds timeout{std::chrono::minutes(15)};
 
     static Anatomia locate(const std::string& home);
 

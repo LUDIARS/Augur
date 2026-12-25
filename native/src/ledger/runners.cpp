@@ -34,11 +34,12 @@ const std::string& first_of(const std::string& text, const std::string& fallback
 
 // 終了コードだけで決める runner (vitest 以外)
 std::vector<RunResult> from_exit_code(const RunnerCall& call, const BusOutput& output) {
-    const bool broken = output.timed_out || !output.exit_code;
+    const std::optional<std::string> stopped = stop_reason(output);
+    const bool broken = stopped || !output.exit_code;
     const std::string status = broken ? "error" : *output.exit_code == 0 ? "passed" : "failed";
     std::string message;
-    if (output.timed_out)
-        message = "runner timed out";
+    if (stopped)
+        message = *stopped;
     else if (!output.exit_code)
         message = js_cut(first_of(output.err, "runner failed to start"), 0, 2000);
     else
@@ -59,6 +60,12 @@ std::vector<RunResult> from_exit_code(const RunnerCall& call, const BusOutput& o
 }
 
 } // namespace
+
+std::optional<std::string> stop_reason(const BusOutput& output) {
+    if (output.timed_out) return "runner timed out";
+    if (output.output_limit) return "runner output exceeded 64 MiB";
+    return std::nullopt;
+}
 
 std::vector<RunnerCall> build_calls(const std::string& runner, const TestRecords& tests,
                                     const RunnerConfig& config) {

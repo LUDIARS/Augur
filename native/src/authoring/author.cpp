@@ -70,19 +70,25 @@ Expected<TestRecord> author_target(const Registration& registration, const std::
     return Unexpected(body.error());
 }
 
+constexpr std::chrono::seconds git_timeout{60};
+
 Expected<Done> git(const std::string& repo_path, const std::vector<std::string>& arguments) {
     lapilli::process::Spec spec;
     spec.argv = {"git", "-C", repo_path};
     spec.argv.insert(spec.argv.end(), arguments.begin(), arguments.end());
-    spec.timeout = std::chrono::milliseconds(0);
+    spec.timeout = git_timeout;
     spec.capture_stdout = false;
     spec.stderr_tail_only = true;
     const auto result = lapilli::process::run(spec);
     if (result.spawn_error)
         return Unexpected(
             failed("git failed to start: spawn git " + result.spawn_error->errno_name));
+    const std::string what = "git " + lapilli::text::js_join(arguments, " ");
+    if (result.timed_out)
+        return Unexpected(failed(what + " did not finish within " +
+                                 std::to_string(git_timeout.count()) + " seconds"));
     if (result.exit_code == 0) return Done{};
-    return Unexpected(failed("git " + lapilli::text::js_join(arguments, " ") + " exited " +
+    return Unexpected(failed(what + " exited " +
                              (result.signal != 0 ? "by signal" : std::to_string(result.exit_code)) +
                              ": " + js_cut(lapilli::text::sanitize_utf8(result.err), -2000)));
 }
@@ -98,6 +104,8 @@ Expected<RunRecord> with_detached_worktree(
     if (const auto added = git(repo_path, {"worktree", "add", "--detach", directory, sha});
         !added) {
         std::filesystem::remove_all(to_path(directory), ignored);
+        // 途中で止めた git は、作業フォルダの控えを残す
+        [[maybe_unused]] const auto pruned = git(repo_path, {"worktree", "prune"});
         return Unexpected(added.error());
     }
     auto result = operation(directory);

@@ -289,7 +289,7 @@ std::vector<RunResult> read_vitest_results(const RunnerCall& call, const BusOutp
             results.push_back(with_failure(result_of(test, "error", 0), message, tail));
         return results;
     };
-    if (output.timed_out) return all_failed("runner timed out");
+    if (const auto stopped = stop_reason(output)) return all_failed(*stopped);
     if (!output.exit_code) return all_failed("runner failed to start");
     const auto report = parse_vitest_report(output.out);
     if (!report)

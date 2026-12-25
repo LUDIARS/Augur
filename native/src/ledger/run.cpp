@@ -91,7 +91,7 @@ Expected<std::vector<RunResult>> run_tests(const Bundle& bundle, const std::stri
         for (const RunnerCall& call : build_calls(runner, members, config)) {
             input.argv = call.argv;
             const Millis started = now();
-            AUGUR_TRY(const BusOutput output, run_on_bus(bus, input));
+            const BusOutput output = run_on_bus(bus, input);
             const double duration = elapsed(started, now());
             for (RunResult& result : read_results(call, output)) {
                 // runner が 1 件ごとの時間を出さないときは、起動全体の時間を使う

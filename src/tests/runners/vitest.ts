@@ -2,7 +2,7 @@ import { isAbsolute, relative, resolve } from 'node:path';
 import type { BusOutput } from '../../bus/types.ts';
 import type { RunnerConfig } from '../config.ts';
 import type { RunResult, TestRecord } from '../types.ts';
-import { outputTail, type Invocation, type Runner } from './types.ts';
+import { outputTail, stopReason, type Invocation, type Runner } from './types.ts';
 import { fileLevelResult, isFileLevelTest, type FileAssertion } from './vitest-file-result.ts';
 import { parseJsonReport, type VitestReport } from './vitest-json-report.ts';
 
@@ -62,8 +62,9 @@ export const vitestRunner: Runner = {
     return invocations;
   },
   parse(invocation: Invocation, output: BusOutput): RunResult[] {
-    if (output.timedOut || output.exitCode === null) {
-      return invocation.tests.map((test) => errorResult(test, output, output.timedOut ? 'runner timed out' : 'runner failed to start'));
+    const stopped = stopReason(output);
+    if (stopped !== undefined || output.exitCode === null) {
+      return invocation.tests.map((test) => errorResult(test, output, stopped ?? 'runner failed to start'));
     }
     let report: VitestReport;
     try {

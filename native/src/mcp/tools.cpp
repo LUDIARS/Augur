@@ -128,6 +128,9 @@ std::optional<std::string> optional_text(const Json& input, const char* key) {
     return value == nullptr ? std::nullopt : std::optional(value->get<std::string>());
 }
 
+// 記録を送り終えるまで。1 件ずつ送るので長めに取る
+constexpr std::chrono::seconds node_timeout{900};
+
 // 記録のリポに TS/JS の契約があるときは、契約を数えられる Node 版の CLI に任せる。任せないなら空
 std::optional<Expected<std::string>> through_node(const AugurConfig& config,
                                                   const std::string& run_id,
@@ -139,10 +142,13 @@ std::optional<Expected<std::string>> through_node(const AugurConfig& config,
     spec.argv = {"node", resolve_path(config.home, "bin/augur-node.mjs"), "tests"};
     spec.argv.insert(spec.argv.end(), arguments.begin(), arguments.end());
     spec.env = {{"AUGUR_HOME", config.home}};
-    spec.timeout = std::chrono::milliseconds(0);
+    spec.timeout = node_timeout;
     const lapilli::process::Result result = lapilli::process::run(spec);
     if (result.spawn_error)
         return Unexpected(failed("cannot start the Node edition: " + result.spawn_error->message));
+    if (result.timed_out)
+        return Unexpected(failed("the Node edition did not finish within " +
+                                 std::to_string(node_timeout.count()) + " seconds"));
     // flag は、断られても結果を書いてから 0 以外で終わる
     if (!result.out.empty()) return lapilli::text::sanitize_utf8(result.out);
     const std::string problem = lapilli::text::sanitize_utf8(result.err);

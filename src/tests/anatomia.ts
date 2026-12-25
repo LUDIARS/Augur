@@ -1,8 +1,8 @@
-import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { runChild } from '../bus/child.ts';
 
 export class AnatomiaUnavailableError extends Error {
   readonly exitCode = 2;
@@ -204,11 +204,15 @@ export async function collectCallers(repoPath: string, anchors: readonly string[
   return [...impacted].sort();
 }
 
-export async function runAnatomia(args: readonly string[]): Promise<unknown> {
+/** The longest one start may take. 4,810 files took two minutes. */
+const ANATOMIA_TIMEOUT_MS = 900_000;
+const MAX_ANATOMIA_OUTPUT = 512 * 1024 * 1024;
+
+export async function runAnatomia(args: readonly string[], timeoutMs = ANATOMIA_TIMEOUT_MS): Promise<unknown> {
   const directory = resolve(process.env.AUGUR_ANATOMIA_DIR ?? defaultAnatomiaDirectory());
   const cli = resolve(directory, 'bin', 'anatomia.mjs');
   if (!existsSync(cli)) throw new AnatomiaUnavailableError(`Anatomia CLI not found: ${cli}`);
-  const output = await spawnJson(process.execPath, [cli, ...args]);
+  const output = await spawnJson(process.execPath, [cli, ...args], timeoutMs);
   try {
     return JSON.parse(output) as unknown;
   } catch (error) {
@@ -225,19 +229,15 @@ export function extractChangedAnchors(value: unknown): string[] {
   return uniqueStrings([...parsed.diff.anchors.added, ...parsed.diff.anchors.changed]);
 }
 
-async function spawnJson(command: string, argv: string[]): Promise<string> {
-  return await new Promise((resolveOutput, reject) => {
-    const child = spawn(command, argv, { shell: false, windowsHide: true });
-    let stdout = '';
-    let stderr = '';
-    child.stdout.on('data', (chunk: Buffer | string) => { stdout += chunk.toString(); });
-    child.stderr.on('data', (chunk: Buffer | string) => { stderr += chunk.toString(); });
-    child.once('error', (error) => reject(new AnatomiaUnavailableError(`Anatomia failed to start: ${messageOf(error)}`)));
-    child.once('close', (code) => {
-      if (code === 0) resolveOutput(stdout);
-      else reject(new AnatomiaInvocationError(`Anatomia exited ${code ?? 'by signal'}: ${stderr.slice(-2000)}`));
-    });
-  });
+async function spawnJson(command: string, args: readonly string[], timeoutMs: number): Promise<string> {
+  const result = await runChild({ command, args, timeoutMs, maxStdout: MAX_ANATOMIA_OUTPUT });
+  if (result.startError !== undefined) throw new AnatomiaUnavailableError(`Anatomia failed to start: ${result.startError.message}`);
+  if (result.timedOut) throw new AnatomiaInvocationError(`Anatomia timed out after ${timeoutMs}ms`);
+  if (result.outputLimit) throw new AnatomiaInvocationError('Anatomia output is too large');
+  if (result.exitCode !== 0) {
+    throw new AnatomiaInvocationError(`Anatomia exited ${result.exitCode ?? 'by signal'}: ${result.stderr.slice(-2000)}`);
+  }
+  return result.stdout;
 }
 
 function defaultAnatomiaDirectory(): string {
