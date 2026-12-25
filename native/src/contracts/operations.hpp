@@ -23,6 +23,10 @@ struct ContractCollection {
     std::string logs_dir;
     zod::Json summary; // ContractAccumulator::finish
 };
+// 記録のフォルダが無いときのまとめ。数えられないので、契約は unrecorded とし、数は持たない
+Expected<ContractCollection> unrecorded_contracts(const std::string& project_dir,
+                                                  const std::string& logs_dir,
+                                                  const ContractWindow& window);
 Expected<ContractCollection> collect_contract_summary(const std::string& project_dir,
                                                       const std::optional<std::string>& logs_dir,
                                                       const ContractWindow& window);

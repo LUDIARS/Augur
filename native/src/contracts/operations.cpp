@@ -26,6 +26,34 @@ std::string resolve_logs_dir(const std::string& project_dir,
     return resolve_path(resolve_path(project_dir), "logs");
 }
 
+Expected<ContractCollection> unrecorded_contracts(const std::string& project_dir,
+                                                  const std::string& logs_dir,
+                                                  const ContractWindow& window) {
+    AUGUR_TRY(const ContractsManifest manifest, require_contracts_manifest(project_dir));
+    AUGUR_TRY(const ActiveMarkers markers, active_contract_markers(project_dir));
+    zod::Json entries = zod::Json::array();
+    for (const ContractEntry& contract : manifest.contracts) {
+        const auto marker = markers.find(contract.id);
+        entries.push_back(
+            {{"id", contract.id},
+             {"criterion", contract.criterion},
+             {"symbol", contract.symbol},
+             {"file", contract.file},
+             {"sample", contract.sample},
+             {"markerId", marker == markers.end() ? zod::Json() : zod::Json(marker->second)},
+             {"state", "unrecorded"}});
+    }
+    const auto or_null = [](const std::optional<std::string>& value) {
+        return value ? zod::Json(*value) : zod::Json();
+    };
+    return ContractCollection{
+        logs_dir,
+        {{"window", {{"since", or_null(window.since)}, {"until", or_null(window.until)}}},
+         {"totals", nullptr},
+         {"diagnostics", nullptr},
+         {"contracts", std::move(entries)}}};
+}
+
 Expected<ContractCollection> collect_contract_summary(const std::string& project_dir,
                                                       const std::optional<std::string>& logs_dir,
                                                       const ContractWindow& window) {

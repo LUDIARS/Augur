@@ -381,10 +381,31 @@
   "file repo/src/shape.cpp": "#include <cmath>\n#include \"shape.hpp\"\n\nnamespace geo {\nint area(int width, int height) {\n  return width * height; // 面積 😀\n}\n\nclass Box {\n public:\n  explicit Box(int side) : side_(side) {}\n  int volume() const { return side_ * side_ * side_; }\n  auto label(const char* name) const -> const char* { return name; }\n private:\n  int side_;\n};\n\nint overloaded(int x) { return x; }\nint overloaded(double x) { return static_cast<int>(x); }\nconstexpr int fixed(int x) { return x; }\n}  // namespace geo\n",
   "file repo/include": null
  },
- "report without a log directory": {
-  "exit": "1",
-  "stdout": "",
-  "stderr": "error: contract log directory not found: <ROOT>/nowhere\n",
+ "report without a log directory, text": {
+  "exit": "0",
+  "stdout": "unrecorded C-1    area                 src/shape.cpp\nunrecorded C-2    Box.volume           src/shape.cpp\nsummary: unrecorded: the contract log directory does not exist, so nothing was counted\n",
+  "stderr": "warning: contract log directory not found: <ROOT>/nowhere\n",
+  "file repo/src/shape.cpp": "#include <cmath>\n#include \"shape.hpp\"\n\nnamespace geo {\nint area(int width, int height) {\n  return width * height; // 面積 😀\n}\n\nclass Box {\n public:\n  explicit Box(int side) : side_(side) {}\n  int volume() const { return side_ * side_ * side_; }\n  auto label(const char* name) const -> const char* { return name; }\n private:\n  int side_;\n};\n\nint overloaded(int x) { return x; }\nint overloaded(double x) { return static_cast<int>(x); }\nconstexpr int fixed(int x) { return x; }\n}  // namespace geo\n",
+  "file repo/include": null
+ },
+ "report without a log directory, json": {
+  "exit": "0",
+  "stdout": "{\n  \"project\": \"<ROOT>/repo\",\n  \"logs\": \"<ROOT>/nowhere\",\n  \"window\": {\n    \"since\": null,\n    \"until\": null\n  },\n  \"totals\": null,\n  \"diagnostics\": null,\n  \"contracts\": [\n    {\n      \"id\": \"C-1\",\n      \"criterion\": \"area を守る\",\n      \"symbol\": \"area\",\n      \"file\": \"src/shape.cpp\",\n      \"sample\": 1,\n      \"markerId\": null,\n      \"state\": \"unrecorded\"\n    },\n    {\n      \"id\": \"C-2\",\n      \"criterion\": \"Box.volume を守る\",\n      \"symbol\": \"Box.volume\",\n      \"file\": \"src/shape.cpp\",\n      \"sample\": 1,\n      \"markerId\": null,\n      \"state\": \"unrecorded\"\n    }\n  ]\n}\n",
+  "stderr": "warning: contract log directory not found: <ROOT>/nowhere\n",
+  "file repo/src/shape.cpp": "#include <cmath>\n#include \"shape.hpp\"\n\nnamespace geo {\nint area(int width, int height) {\n  return width * height; // 面積 😀\n}\n\nclass Box {\n public:\n  explicit Box(int side) : side_(side) {}\n  int volume() const { return side_ * side_ * side_; }\n  auto label(const char* name) const -> const char* { return name; }\n private:\n  int side_;\n};\n\nint overloaded(int x) { return x; }\nint overloaded(double x) { return static_cast<int>(x); }\nconstexpr int fixed(int x) { return x; }\n}  // namespace geo\n",
+  "file repo/include": null
+ },
+ "report without a log directory, markdown": {
+  "exit": "0",
+  "stdout": "## Contracts\n\n| state | id | symbol | file |\n| --- | --- | --- | --- |\n| unrecorded | `C-1` | `area` | src/shape.cpp |\n| unrecorded | `C-2` | `Box.volume` | src/shape.cpp |\n\nsummary: unrecorded: the contract log directory does not exist, so nothing was counted\n",
+  "stderr": "warning: contract log directory not found: <ROOT>/nowhere\n",
+  "file repo/src/shape.cpp": "#include <cmath>\n#include \"shape.hpp\"\n\nnamespace geo {\nint area(int width, int height) {\n  return width * height; // 面積 😀\n}\n\nclass Box {\n public:\n  explicit Box(int side) : side_(side) {}\n  int volume() const { return side_ * side_ * side_; }\n  auto label(const char* name) const -> const char* { return name; }\n private:\n  int side_;\n};\n\nint overloaded(int x) { return x; }\nint overloaded(double x) { return static_cast<int>(x); }\nconstexpr int fixed(int x) { return x; }\n}  // namespace geo\n",
+  "file repo/include": null
+ },
+ "report without a log directory, acceptance": {
+  "exit": "0",
+  "stdout": "[\n  {\n    \"criterion\": \"area を守る\",\n    \"met\": false,\n    \"note\": \"unrecorded: the contract log directory does not exist, so nothing was counted\"\n  },\n  {\n    \"criterion\": \"Box.volume を守る\",\n    \"met\": false,\n    \"note\": \"unrecorded: the contract log directory does not exist, so nothing was counted\"\n  }\n]\n",
+  "stderr": "warning: contract log directory not found: <ROOT>/nowhere\n",
   "file repo/src/shape.cpp": "#include <cmath>\n#include \"shape.hpp\"\n\nnamespace geo {\nint area(int width, int height) {\n  return width * height; // 面積 😀\n}\n\nclass Box {\n public:\n  explicit Box(int side) : side_(side) {}\n  int volume() const { return side_ * side_ * side_; }\n  auto label(const char* name) const -> const char* { return name; }\n private:\n  int side_;\n};\n\nint overloaded(int x) { return x; }\nint overloaded(double x) { return static_cast<int>(x); }\nconstexpr int fixed(int x) { return x; }\n}  // namespace geo\n",
   "file repo/include": null
  },

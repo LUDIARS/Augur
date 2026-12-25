@@ -205,7 +205,8 @@ export default [
   { name: "report half of a surrogate pair", ...wrapped((ids) => [said(ids["C-1"], "contract violated", "C-1", { reason: "x\ud83d", where: "\ude00" })], ["--all", "--json"], ["--all"], ["--all", "--markdown"], ["--since", "2026-01-01T00:00:00Z", "--acceptance"]) },
   { name: "report odd times and lines", ...wrapped(oddTimes, ["--all", "--json"], ["--since", "2026-01-05T00:00:00Z"]) },
   at("report of a log last written before the window", ["contracts", "report", "--logs", "../logs", "--since", "2026-01-02T00:00:00Z", "--json"], (box) => { observed(box); utimesSync(box.write("logs/old.jsonl", event("C-1", "contract violated")), 0, 0); }),
-  at("report without a log directory", ["contracts", "report", "--all", "--logs", "../nowhere"], good),
+  ...Object.entries({ text: ["--all"], json: ["--all", "--json"], markdown: ["--all", "--markdown"], acceptance: ["--since", "2026-01-05T00:00:00Z", "--acceptance"] })
+    .map(([label, flags]) => at(`report without a log directory, ${label}`, ["contracts", "report", "--logs", "../nowhere", ...flags], good)),
   report("json and markdown", ["--all", "--json", "--markdown"]),
   report("acceptance and markdown", ["--since", "2026-01-05T00:00:00Z", "--acceptance", "--markdown"]),
   report("since and all", ["--since", "2026-01-05T00:00:00Z", "--all"]),

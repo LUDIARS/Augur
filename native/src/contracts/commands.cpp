@@ -93,15 +93,16 @@ Expected<int> report(const Invocation& invocation, const Io& io) {
         return Unexpected(
             usage("--acceptance produces JSON; --markdown cannot be combined with it"));
 
-    // フォルダが無いまま数えると、全部が「呼ばれていない」になる。違うのは記録の場所だけなのに
     const std::string logs = contracts::resolve_logs_dir(project, args.value("--logs"));
     std::error_code ignored;
-    if (!std::filesystem::is_directory(to_path(logs), ignored))
-        return Unexpected(usage("contract log directory not found: " + logs));
+    const bool recorded = std::filesystem::is_directory(to_path(logs), ignored);
+    if (!recorded) io.err("warning: contract log directory not found: " + logs + "\n");
     AUGUR_TRY(const contracts::ContractCollection collected,
-              contracts::collect_contract_summary(project, logs, window));
+              recorded ? contracts::collect_contract_summary(project, logs, window)
+                       : contracts::unrecorded_contracts(project, logs, window));
     const Json& summary = collected.summary;
-    if (const auto undated = summary.at("diagnostics").at("undated").get<std::size_t>();
+    if (const std::size_t undated =
+            recorded ? summary.at("diagnostics").at("undated").get<std::size_t>() : 0;
         undated > 0)
         io.err("warning: " + std::to_string(undated) +
                " contract event(s) had no readable timestamp\n");

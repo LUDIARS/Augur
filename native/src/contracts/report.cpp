@@ -41,7 +41,13 @@ std::string escape_cell(const std::string& text) {
     return out;
 }
 
+constexpr const char* unrecorded_note =
+    "unrecorded: the contract log directory does not exist, so nothing was counted";
+
+bool is_unrecorded(const Json& summary) { return summary.at("totals").is_null(); }
+
 std::string note(const Json& entry) {
+    if (entry.at("state") == "unrecorded") return unrecorded_note;
     const std::string counts = "calls " + number_of(entry.at("calls")) + ", observed " +
                                number_of(entry.at("observed")) + ", violations " +
                                number_of(entry.at("violationTotal"));
@@ -96,6 +102,13 @@ std::string pad_end(std::string text, std::size_t width) {
 
 std::string format_contracts_text(const Json& summary) {
     std::string out;
+    if (is_unrecorded(summary)) {
+        for (const Json& entry : summary.at("contracts"))
+            out += "unrecorded " + pad_end(text_of(entry.at("id")), 6) + " " +
+                   pad_end(text_of(entry.at("symbol")), 20) + " " + text_of(entry.at("file")) +
+                   "\n";
+        return to_well_formed(out + "summary: " + unrecorded_note + "\n");
+    }
     for (const Json& entry : summary.at("contracts")) {
         const std::string line = pad_end(text_of(entry.at("state")), 9) + " " +
                                  pad_end(text_of(entry.at("id")), 6) + " " +
@@ -109,6 +122,14 @@ std::string format_contracts_text(const Json& summary) {
 }
 
 std::string format_contracts_markdown(const Json& summary) {
+    if (is_unrecorded(summary)) {
+        std::string rows =
+            "## Contracts\n\n| state | id | symbol | file |\n| --- | --- | --- | --- |\n";
+        for (const Json& entry : summary.at("contracts"))
+            rows += "| unrecorded | `" + text_of(entry.at("id")) + "` | `" +
+                    text_of(entry.at("symbol")) + "` | " + text_of(entry.at("file")) + " |\n";
+        return to_well_formed(rows + "\nsummary: " + unrecorded_note + "\n");
+    }
     const Json& window = summary.at("window");
     std::string out = "## Contracts\n\nWindow: " + text_or(window.at("since"), "(all)") + " → " +
                       text_or(window.at("until"), "(now)") +

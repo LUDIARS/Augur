@@ -107,12 +107,32 @@ describe('augur contracts report', () => {
     expect(parsed.diagnostics.foreign).toBe(1);
   });
 
-  it('fails when the log directory does not exist, instead of calling every contract uncovered', async () => {
+  it('answers unrecorded, without counts, when the log directory does not exist', async () => {
     const dir = await makeProject();
     rmSync(join(dir, 'logs'), { recursive: true });
-    await expect(report(dir, ['--all'])).rejects.toThrow(`contract log directory not found: ${join(dir, 'logs')}`);
-    writeFileSync(join(dir, 'logs'), '');
-    await expect(report(dir, ['--all'])).rejects.toThrow('contract log directory not found');
+    const result = await report(dir, ['--since', '2026-09-05T00:00:00.000Z', '--json']);
+    const parsed = JSON.parse(result.stdout) as Record<string, unknown> & { contracts: Array<Record<string, unknown>> };
+    expect(result.exit).toBe(0);
+    expect(result.stderr).toBe(`warning: contract log directory not found: ${join(dir, 'logs')}\n`);
+    expect(parsed).toMatchObject({ totals: null, diagnostics: null });
+    expect(parsed.contracts[0]).toMatchObject({ id: 'C-1', state: 'unrecorded' });
+    expect(parsed.contracts[0]).not.toHaveProperty('calls');
+    expect((await report(dir, ['--all'])).stdout).not.toMatch(/calls|uncovered/);
+  });
+
+  it('is unmet but still a report in the acceptance form when nothing was recorded', async () => {
+    const dir = await makeProject();
+    rmSync(join(dir, 'logs'), { recursive: true });
+    const result = await report(dir, ['--since', '2026-09-05T00:00:00.000Z', '--acceptance']);
+    expect(result.exit).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual([
+      { criterion: expect.any(String), met: false, note: expect.stringMatching(/^unrecorded: /) },
+    ]);
+    // The note is relayed to other sessions, so it names no local path.
+    expect(result.stdout).not.toContain(dir);
+    const sampled = await makeProject({ sample: 0.5 });
+    rmSync(join(sampled, 'logs'), { recursive: true });
+    await expect(report(sampled, ['--since', '2026-09-05T00:00:00.000Z', '--acceptance'])).rejects.toThrow('sampled: C-1');
   });
 
   it('does not open a log last written before the window', async () => {

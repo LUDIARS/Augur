@@ -5,7 +5,7 @@
 // maps to exit 1.
 
 import { activeContractMarkers } from '../inject/contract-markers.ts';
-import { ContractAcceptanceError, toAcceptanceReport } from '../contracts/acceptance.ts';
+import { ContractAcceptanceError, toAcceptanceReport, type AcceptanceItem } from '../contracts/acceptance.ts';
 import type { ContractWindow } from '../contracts/aggregate.ts';
 import { collectContractSummary } from '../contracts/collect.ts';
 import { normalizeContractTimestamp } from '../contracts/events.ts';
@@ -20,6 +20,7 @@ import {
   resolveLogsDir,
 } from '../contracts/project.ts';
 import { formatContractsMarkdown, formatContractsText } from '../contracts/report-format.ts';
+import { formatUnrecordedMarkdown, formatUnrecordedText, unrecordedAcceptance, unrecordedReport } from '../contracts/unrecorded.ts';
 import { flagValue, hasFlag, parseArgv, rejectUnknownFlags, UsageError, type ParsedArgs } from './args.ts';
 import { runContractsRuntimeCommand } from './contracts-runtime.ts';
 import type { CliIo } from './main.ts';
@@ -54,7 +55,7 @@ function runLint(args: ParsedArgs, io: CliIo): number {
 async function runReport(args: ParsedArgs, io: CliIo): Promise<number> {
   rejectUnknownFlags(args, ['--project', '--logs', '--since', '--all', '--acceptance', '--json', '--markdown', '--help']);
   const projectDir = flagValue(args, '--project') ?? io.cwd;
-  requireManifest(projectDir);
+  const manifest = requireManifest(projectDir);
 
   const window = resolveWindow(args);
   const acceptance = hasFlag(args, '--acceptance');
@@ -63,10 +64,15 @@ async function runReport(args: ParsedArgs, io: CliIo): Promise<number> {
   if (json && markdown) throw new UsageError('--json and --markdown are mutually exclusive');
   if (acceptance && markdown) throw new UsageError('--acceptance produces JSON; --markdown cannot be combined with it');
 
-  // Without the directory every contract would read as "not called", which says
-  // something about the code when only the place of the logs is wrong.
   const logsDir = resolveLogsDir(projectDir, flagValue(args, '--logs'));
-  if (!isLogsDirectory(logsDir)) throw new UsageError(`contract log directory not found: ${logsDir}`);
+  if (!isLogsDirectory(logsDir)) {
+    io.stderr(`warning: contract log directory not found: ${logsDir}\n`);
+    const report = unrecordedReport(manifest.contracts, await activeContractMarkers(projectDir), window);
+    if (acceptance) printAcceptance(io, () => unrecordedAcceptance(report));
+    else if (json) io.stdout(`${JSON.stringify({ project: projectDir, logs: logsDir, ...report }, null, 2)}\n`);
+    else io.stdout(markdown ? formatUnrecordedMarkdown(report) : formatUnrecordedText(report));
+    return 0;
+  }
 
   const collected = await collectContractSummary(projectDir, {
     markers: activeContractMarkers,
@@ -82,20 +88,24 @@ async function runReport(args: ParsedArgs, io: CliIo): Promise<number> {
   }
 
   if (acceptance) {
-    try {
-      io.stdout(`${JSON.stringify(toAcceptanceReport(summary), null, 2)}\n`);
-    } catch (error) {
-      // Acceptance policy failures are domain errors until they reach the CLI;
-      // here they become usage errors so main maps them to the documented exit 1.
-      if (error instanceof ContractAcceptanceError) throw new UsageError(error.message);
-      throw error;
-    }
+    printAcceptance(io, () => toAcceptanceReport(summary));
     return 0;
   }
   io.stdout(json
     ? `${JSON.stringify({ project: projectDir, logs: collected.logsDir, ...summary }, null, 2)}\n`
     : markdown ? formatContractsMarkdown(summary) : formatContractsText(summary));
   return 0;
+}
+
+function printAcceptance(io: CliIo, items: () => readonly AcceptanceItem[]): void {
+  try {
+    io.stdout(`${JSON.stringify(items(), null, 2)}\n`);
+  } catch (error) {
+    // Acceptance policy failures are domain errors until they reach the CLI;
+    // here they become usage errors so main maps them to the documented exit 1.
+    if (error instanceof ContractAcceptanceError) throw new UsageError(error.message);
+    throw error;
+  }
 }
 
 // `--since` or `--all`, never neither: a report with no lower bound would let a
