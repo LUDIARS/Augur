@@ -1,7 +1,7 @@
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist/', 'node_modules/', 'coverage/', 'lib/lapilli/', 'native/build/'] },
+  { ignores: ['dist/', 'node_modules/', 'coverage/', 'lib/lapilli/', 'lib/portus/', 'native/build/'] },
   ...tseslint.configs.recommended,
   {
     files: ['src/engine/**', 'src/catalog/**'],

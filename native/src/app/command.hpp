@@ -3,9 +3,11 @@
 // コマンドの表。各部 (planning・ledger・authoring・contracts・mcp) は自分の表を 1 つ返し、app/
 // がつなぐ。 まだ表に無いコマンドは Node 版へ渡る (app/handover)。
 #include "app/args.hpp"
+#include "app/chain_channel.hpp"
 #include "support/error.hpp"
 
 #include <functional>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -25,6 +27,8 @@ struct Io {
     std::function<const std::string&()> read_stdin;
     // 標準入力の次の 1 行 (改行は付かない)。改行で終わらない残りは捨て、終わりなら空 (mcp のため)
     std::function<std::optional<std::string>()> read_line;
+    // augur chain が使う標準入出力。これを開いたら、上の口は err のほか使わない
+    std::function<std::unique_ptr<ChainChannel>()> open_channel;
 };
 
 struct Invocation {

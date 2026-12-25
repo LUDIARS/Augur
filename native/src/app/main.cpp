@@ -101,6 +101,7 @@ int main(int argc, char** argv) {
             return *input;
         };
         io.read_line = [] { return next_line(stdin); };
+        io.open_channel = augur::open_standard_channel;
         return augur::run_cli({words.begin() + 1, words.end()}, io);
     } catch (const std::exception& error) {
         // ここまで来た例外は Augur の失敗。1 (頼み方の誤り) にしない
