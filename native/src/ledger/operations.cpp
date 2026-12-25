@@ -264,15 +264,16 @@ Expected<Json> flag(const AugurConfig& config, const std::string& run_id,
     AUGUR_TRY(const RunRecord run, find_run(config, run_id));
     // 届けられない記録のために、リポとログを読み歩かない
     AUGUR_TRY([[maybe_unused]] const Done allowed, check_flaggable(run));
-    const std::string target =
-        url ? *url
-            : lapilli::process::env_get(lapilli::process::current_environment(),
-                                        "AUGUR_REVISOR_URL")
-                  .value_or("http://127.0.0.1:4240");
+    const auto setting = [](const char* name) {
+        return lapilli::process::env_get(lapilli::process::current_environment(), name);
+    };
+    const RevisorAddress revisor{
+        url ? *url : setting("AUGUR_REVISOR_URL").value_or("http://127.0.0.1:4240"),
+        setting("AUGUR_REVISOR_TOKEN").value_or("")};
     const auto contracts = contracts_for_run(text_at(run, "repoPath"), text_at(run, "startedAt"),
                                              text_at(run, "finishedAt"));
     const Json result =
-        flag_run(run, pull_request, target,
+        flag_run(run, pull_request, revisor,
                  contracts ? std::optional<Json>(contracts->at("totals")) : std::nullopt);
     AUGUR_TRY([[maybe_unused]] const Done stored, store_with(config, run, {{"flag", result}}));
     return result;

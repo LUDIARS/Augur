@@ -29,7 +29,8 @@ updated: 2026-08-23
 ## 2. Revisor エンドポイント
 
 ```http
-POST /api/local-prs/:id/verification
+POST /v1/local-prs/:id/verification
+Authorization: Bearer <Revisor の workflow token>
 Content-Type: application/json
 
 {
@@ -55,12 +56,22 @@ Content-Type: application/json
 そのまま。契約ファイルが無いリポジトリからは従来通りこのキーの無い `summary` が届く。
 
 `:id` は local PR の id (uuid)。`Rv#<number>` からの解決は Augur 側が
-`GET /api/local-prs?view=summary&state=open` で行う (`--pr` は id でも `#番号` でもよい)。
+`GET /v1/local-prs?view=summary&state=open` で行う (`--pr` は id でも `#番号` でもよい)。
+
+token は環境変数 `AUGUR_REVISOR_TOKEN` で渡す。値は Revisor の持ち主が入れる。
+
+- 無いとき、Augur は何も送らず、`outcome: "not_supported"` と「記録できなかった」理由を残して exit 0 で終わる。
+  実行、判定、報告は token が無くても変わらない。
+- token は Revisor の書く口を全部通すので、この PC (`localhost`、`127.0.0.0/8`、`[::1]`) にだけ送る。ほかの
+  場所を指定すると、送らずに `outcome: "error"` とする。
+- 値は、結果、記録、エラーの文に出さない。
+- この口は Revisor の C++ 版にある。Node 版は 404 を返すので、`not_supported` になる。
 
 | 応答 | 条件 |
 |---|---|
 | `200 { pullRequest }` | 記録した。`pullRequest.externalVerification` に本 body + `recordedAt` |
 | `400` | body 不正 / `decision` が `accept` 以外 (reject は Revisor に送らない契約。送られたら拒否) |
+| `401` | token が違う → Augur は `error` |
 | `404 { error: { code: "not_found" } }` | PR が無い → Augur は `not_supported` ではなく `rejected` |
 | `409 { error, headSha }` | `headSha` が PR の現在 head と不一致 (古い head の結果) |
 | `409` (status) | PR が `open` でない |
@@ -76,7 +87,7 @@ Hono の既定 404 (JSON のエラー形ではない) になる。Augur の判�
 1. `content-type` が JSON で、本文が `{ error: { code } }` に一致する → `rejected` (PR が無い)。
 2. それ以外 (本文が JSON でない / `error.code` が無い) → `not_supported`。
 
-route が実装済みかを別途確かめたい場合は `GET /api/local-prs/:id` が 200 を返すかで
+route が実装済みかを別途確かめたい場合は `GET /v1/local-prs/:id` が 200 を返すかで
 補強してよい (任意。1〜2 の判定だけで契約は満たす)。
 
 記録は上書き (最新 1 件)。head が進めば `externalVerification` は**無効**になる
@@ -117,7 +128,7 @@ push 経路 (本書 §2) と併用してよい。pull 経路は「テストが�
 
 - `spec/feature/external-verification.md` を Revisor に追加 (本書の §2〜§3 を Revisor の
   言葉で。ドメインは `local-pr-lifecycle` + `review-gate`)。
-- `POST /api/local-prs/:id/verification` の検証 (`local-contracts.mjs` に追加)、store への
+- `POST /v1/local-prs/:id/verification` の検証 (`local-contracts.mjs` に追加)、store への
   `externalVerification` 保存、`pr-disposition` / `merge-risk` / board の派生。
 - 未知の `:id` には `404 { error: { code: "not_found" } }` を JSON で返す (§2.1 の見分けが
   成立する条件)。

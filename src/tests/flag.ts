@@ -9,8 +9,14 @@ export class FlagPreconditionError extends Error {
   }
 }
 
+const NO_TOKEN = 'not recorded in Revisor: AUGUR_REVISOR_TOKEN is not set';
+const BAD_TOKEN = 'not recorded in Revisor: AUGUR_REVISOR_TOKEN holds characters a token cannot have';
+const NOT_LOCAL = 'not recorded in Revisor: the workflow token is sent only to this machine (localhost, 127.0.0.0/8, [::1])';
+
 export interface FlagClientOptions {
   baseUrl?: string;
+  /** Revisor's workflow token. Defaults to AUGUR_REVISOR_TOKEN. */
+  token?: string;
   fetch?: typeof fetch;
   now?: () => Date;
 }
@@ -25,6 +31,11 @@ export async function flagRun(
   const request = options.fetch ?? fetch;
   const baseUrl = (options.baseUrl ?? process.env.AUGUR_REVISOR_URL ?? 'http://127.0.0.1:4240').replace(/\/$/, '');
   const at = (options.now ?? (() => new Date()))().toISOString();
+  const token = (options.token ?? process.env.AUGUR_REVISOR_TOKEN ?? '').trim();
+  if (token === '') return result(pullRequest, at, 'not_supported', NO_TOKEN);
+  // fetch would name the value in its own error, and that error is stored with the run.
+  if (!/^[\x21-\x7e]+$/.test(token)) return result(pullRequest, at, 'error', BAD_TOKEN);
+  if (leavesThisMachine(baseUrl)) return result(pullRequest, at, 'error', NOT_LOCAL);
   let pullRequestId: string;
   try {
     pullRequestId = await resolvePullRequestId(request, baseUrl, pullRequest);
@@ -49,9 +60,9 @@ export async function flagRun(
   };
 
   try {
-    const response = await request(`${baseUrl}/api/local-prs/${encodeURIComponent(pullRequestId)}/verification`, {
+    const response = await request(`${baseUrl}/v1/local-prs/${encodeURIComponent(pullRequestId)}/verification`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });
     const text = await response.text();
@@ -91,10 +102,17 @@ function result(
   };
 }
 
+/** The token allows every write Revisor has, so it goes only where Revisor listens. An unreadable URL is left to fetch. */
+function leavesThisMachine(baseUrl: string): boolean {
+  if (!URL.canParse(baseUrl)) return false;
+  const { hostname } = new URL(baseUrl);
+  return hostname !== 'localhost' && hostname !== '[::1]' && !/^127\.\d+\.\d+\.\d+$/.test(hostname);
+}
+
 async function resolvePullRequestId(request: typeof fetch, baseUrl: string, value: string): Promise<string> {
   const match = /^(?:Rv)?#(\d+)$/i.exec(value);
   if (match === null) return value;
-  const response = await request(`${baseUrl}/api/local-prs?view=summary&state=open`);
+  const response = await request(`${baseUrl}/v1/local-prs?view=summary&state=open`);
   if (!response.ok) throw new Error(`could not resolve ${value}: Revisor returned ${response.status}`);
   const data: unknown = await response.json();
   const candidates = extractArray(data);

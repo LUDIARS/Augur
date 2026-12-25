@@ -418,7 +418,7 @@
   "file repo/test/generated.test.ts": null,
   "file data/repositories.json": "{\n  \"Example/Repo\": \"<ROOT>/repo\",\n  \"日本/語\": \"<ROOT>/repo\"\n}\n",
   "file data/runs.sqlite": "{\n  \"schema\": [\n    \"CREATE TABLE runs (run_id TEXT PRIMARY KEY, repository TEXT NOT NULL, started_at TEXT NOT NULL, data TEXT NOT NULL)\",\n    \"CREATE INDEX runs_repository_started ON runs(repository, started_at DESC)\"\n  ],\n  \"rows\": []\n}",
-  "file requests.json": "[\n  {\n    \"key\": \"POST /api/local-prs/12/verification\",\n    \"origin\": null,\n    \"type\": \"application/json\",\n    \"body\": \"{\\\"source\\\":\\\"augur\\\",\\\"headSha\\\":\\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\",\\\"runId\\\":\\\"<RUN>\\\",\\\"decision\\\":\\\"accept\\\",\\\"by\\\":\\\"neco\\\",\\\"at\\\":\\\"2026-01-05T00:00:00.000Z\\\",\\\"summary\\\":{\\\"total\\\":1,\\\"passed\\\":1,\\\"failed\\\":0,\\\"skipped\\\":0,\\\"error\\\":0},\\\"bundle\\\":{\\\"kind\\\":\\\"all\\\",\\\"testIds\\\":[\\\"t-ae62ae591eec\\\"]},\\\"reportUrl\\\":null}\"\n  }\n]\n"
+  "file requests.json": "[\n  {\n    \"key\": \"POST /v1/local-prs/12/verification\",\n    \"origin\": null,\n    \"type\": \"application/json\",\n    \"authorization\": \"Bearer revisor-token\",\n    \"body\": \"{\\\"source\\\":\\\"augur\\\",\\\"headSha\\\":\\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\",\\\"runId\\\":\\\"<RUN>\\\",\\\"decision\\\":\\\"accept\\\",\\\"by\\\":\\\"neco\\\",\\\"at\\\":\\\"2026-01-05T00:00:00.000Z\\\",\\\"summary\\\":{\\\"total\\\":1,\\\"passed\\\":1,\\\"failed\\\":0,\\\"skipped\\\":0,\\\"error\\\":0},\\\"bundle\\\":{\\\"kind\\\":\\\"all\\\",\\\"testIds\\\":[\\\"t-ae62ae591eec\\\"]},\\\"reportUrl\\\":null}\"\n  }\n]\n"
  },
  "flag rejected": {
   "exit": "0",
@@ -428,7 +428,7 @@
   "file repo/test/generated.test.ts": null,
   "file data/repositories.json": "{\n  \"Example/Repo\": \"<ROOT>/repo\",\n  \"日本/語\": \"<ROOT>/repo\"\n}\n",
   "file data/runs.sqlite": "{\n  \"schema\": [\n    \"CREATE TABLE runs (run_id TEXT PRIMARY KEY, repository TEXT NOT NULL, started_at TEXT NOT NULL, data TEXT NOT NULL)\",\n    \"CREATE INDEX runs_repository_started ON runs(repository, started_at DESC)\"\n  ],\n  \"rows\": []\n}",
-  "file requests.json": "[\n  {\n    \"key\": \"POST /api/local-prs/12/verification\",\n    \"origin\": null,\n    \"type\": \"application/json\",\n    \"body\": \"{\\\"source\\\":\\\"augur\\\",\\\"headSha\\\":\\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\",\\\"runId\\\":\\\"<RUN>\\\",\\\"decision\\\":\\\"accept\\\",\\\"by\\\":\\\"neco\\\",\\\"at\\\":\\\"2026-01-05T00:00:00.000Z\\\",\\\"summary\\\":{\\\"total\\\":1,\\\"passed\\\":1,\\\"failed\\\":0,\\\"skipped\\\":0,\\\"error\\\":0},\\\"bundle\\\":{\\\"kind\\\":\\\"all\\\",\\\"testIds\\\":[\\\"t-ae62ae591eec\\\"]},\\\"reportUrl\\\":null}\"\n  }\n]\n"
+  "file requests.json": "[\n  {\n    \"key\": \"POST /v1/local-prs/12/verification\",\n    \"origin\": null,\n    \"type\": \"application/json\",\n    \"authorization\": \"Bearer revisor-token\",\n    \"body\": \"{\\\"source\\\":\\\"augur\\\",\\\"headSha\\\":\\\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\\",\\\"runId\\\":\\\"<RUN>\\\",\\\"decision\\\":\\\"accept\\\",\\\"by\\\":\\\"neco\\\",\\\"at\\\":\\\"2026-01-05T00:00:00.000Z\\\",\\\"summary\\\":{\\\"total\\\":1,\\\"passed\\\":1,\\\"failed\\\":0,\\\"skipped\\\":0,\\\"error\\\":0},\\\"bundle\\\":{\\\"kind\\\":\\\"all\\\",\\\"testIds\\\":[\\\"t-ae62ae591eec\\\"]},\\\"reportUrl\\\":null}\"\n  }\n]\n"
  },
  "flag without a verdict": {
   "exit": "0",

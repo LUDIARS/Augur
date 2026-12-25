@@ -12,8 +12,13 @@ namespace augur {
 
 // 合格していて、accept の判定が付いている記録だけを届けられる
 Expected<Done> check_flaggable(const RunRecord& run);
+// Revisor の場所と、その workflow token。token はこの PC の Revisor にだけ送る。
+// 空なら何も送らず、記録できなかったと答える
+struct RevisorAddress {
+    std::string url, token;
+};
 // 届かなかった理由も値で返す (run_record_schema() の flag)。contracts は契約の件数
 zod::Json flag_run(const RunRecord& run, const std::string& pull_request,
-                   const std::string& revisor_url, const std::optional<zod::Json>& contracts);
+                   const RevisorAddress& revisor, const std::optional<zod::Json>& contracts);
 
 } // namespace augur

@@ -90,7 +90,7 @@ function flagCase(name, reply) {
   return { name, files: [...ledgerFiles, "requests.json"], teardown: closeService, mask: portMask,
     setup: async (box) => {
       box.repository();
-      box.url = await service(box, { "POST /api/local-prs/12/verification": reply });
+      box.url = await service(box, { "POST /v1/local-prs/12/verification": reply });
     },
     steps: [
       { argv: ["tests", "run", "--bundle", "all", "--json"] },
@@ -150,12 +150,13 @@ function flagSteps(name, replies, argv, { judge = ["--accept", "--by", "neco"], 
       { argv: (box, { previous }) => ["tests", "flag", (box.runId ??= JSON.parse(previous).runId), ...argv(box)] },
     ] };
 }
-const LIST = "GET /api/local-prs?view=summary&state=open";
-const VERIFY = (id) => `POST /api/local-prs/${id}/verification`;
+const LIST = "GET /v1/local-prs?view=summary&state=open";
+const VERIFY = (id) => `POST /v1/local-prs/${id}/verification`;
 const byNumber = (name, list, number = "#12") => flagSteps(name, { [LIST]: list, [VERIFY("id-12")]: [200, {}] }, (box) => ["--pr", number, "--revisor-url", box.url]);
 
 /** Like service(), for answers that are not JSON. */
 async function rawService(box, status, headers, body) {
+  box.env.AUGUR_REVISOR_TOKEN = "revisor-token";
   box.server = createServer((_request, response) => { response.writeHead(status, headers); response.end(body); });
   await new Promise((done) => box.server.listen(0, "127.0.0.1", done));
   box.url = `http://127.0.0.1:${box.server.address().port}`;
@@ -618,6 +619,10 @@ export default [
   flagSteps("flag with nobody listening", {}, () => ["--pr", "12", "--revisor-url", "http://127.0.0.1:9", "--json"]),
   flagSteps("flag by number with nobody listening", {}, () => ["--pr", "#12", "--json"], { env: { AUGUR_REVISOR_URL: "http://127.0.0.1:9" } }),
   flagSteps("flag to something that is not a URL", {}, () => ["--pr", "12", "--revisor-url", "nowhere"]),
+  flagSteps("flag without a token", { [VERIFY("12")]: [200, {}] }, (box) => ["--pr", "#12", "--revisor-url", box.url, "--json"], { env: { AUGUR_REVISOR_TOKEN: " " } }),
+  flagSteps("flag with a token Revisor does not know", { [VERIFY("12")]: [401, { error: "Unauthorized." }] }, (box) => ["--pr", "12", "--revisor-url", box.url]),
+  flagSteps("flag with a token that cannot be one", { [VERIFY("12")]: [200, {}] }, (box) => ["--pr", "12", "--revisor-url", box.url, "--json"], { env: { AUGUR_REVISOR_TOKEN: "a b" } }),
+  flagSteps("flag to another machine", {}, () => ["--pr", "12", "--revisor-url", "http://127.0.0.1.example:4240", "--json"]),
   flagSteps("flag to a URL with credentials", {}, () => ["--pr", "12", "--revisor-url", "http://user:pw@127.0.0.1:9"]),
   evidenceSteps("evidence published once", { [SCENARIO]: WORKSPACE, [EVIDENCE]: [201, { evidence: { id: "e-1" } }] }, [["evidence", "--json"], ["evidence"], ["report", "--markdown"], ["report"]]),
   evidenceSteps("evidence rehearsed", { [SCENARIO]: WORKSPACE }, [["evidence", "--dry-run"], ["evidence", "--dry-run", "--json"]]),

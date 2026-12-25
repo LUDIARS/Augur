@@ -101,7 +101,7 @@ updated: 2026-12-23
 | git | diff、worktree。`.git` は直接も読む |
 | Anatomia | `<Anatomia>/bin/anatomia.mjs` の `pr-review`、`domains program`、`callers`、`find`、`where`、`entrypoints` |
 | Claude CLI | `claude -p --model … --output-format json`（120秒） |
-| Revisor | `POST /api/local-prs/:id/verification` |
+| Revisor | `POST /v1/local-prs/:id/verification` (token を `Authorization` で送る) |
 | Elegantia | `GET /api/antipatterns` |
 | Praeforma | workspace の GET と evidence の POST |
 
