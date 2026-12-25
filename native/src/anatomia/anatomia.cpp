@@ -150,6 +150,18 @@ std::vector<std::string> changed_anchors(const Json& review) {
     return {unique.begin(), unique.end()};
 }
 
+std::map<std::string, std::vector<std::string>> reported_callers(const Json& review,
+                                                                 int caller_depth) {
+    static const zod::SchemaPtr impact = [] {
+        using namespace zod;
+        return SchemaPtr(object({{"callerDepth", count()}, {"callers", record(array(string()))}}));
+    }();
+    if (!review.contains("impact")) return {};
+    const auto parsed = parse_with(*impact, review.at("impact"));
+    if (!parsed || parsed->at("callerDepth").get<double>() != caller_depth) return {};
+    return parsed->at("callers").get<std::map<std::string, std::vector<std::string>>>();
+}
+
 Anatomia Anatomia::locate(const std::string& home) {
     const std::string configured = environment("AUGUR_ANATOMIA_DIR");
     return {configured.empty() ? resolve_path(home, "../Anatomia") : resolve_path(configured)};
@@ -182,9 +194,12 @@ Expected<Json> Anatomia::run(const std::vector<std::string>& arguments) const {
 }
 
 Expected<Json> Anatomia::pr_review(const std::string& repo_path,
-                                   const std::optional<std::string>& base) const {
+                                   const std::optional<std::string>& base,
+                                   const std::optional<int>& caller_depth) const {
     std::vector<std::string> arguments{"pr-review", "--repo", resolve_path(repo_path), "--json"};
     if (base && !base->empty()) arguments.insert(arguments.end(), {"--base", *base});
+    if (caller_depth)
+        arguments.insert(arguments.end(), {"--caller-depth", std::to_string(*caller_depth)});
     AUGUR_TRY(const Json value, run(arguments));
     return parse_with(*pr_review_schema(), value);
 }
@@ -260,10 +275,23 @@ Expected<std::vector<std::string>> Anatomia::collect_callers(
 Expected<PrImpact> analyze_pr(const Anatomia& anatomia, const std::string& repo_path,
                               const std::optional<std::string>& base, int caller_depth) {
     PrImpact impact;
-    AUGUR_TRY(impact.analysis, anatomia.pr_review(repo_path, base));
+    AUGUR_TRY(impact.analysis, anatomia.pr_review(repo_path, base, caller_depth));
     impact.changed_anchors = changed_anchors(impact.analysis);
-    AUGUR_TRY(impact.impacted_anchors,
-              anatomia.collect_callers(repo_path, impact.changed_anchors, caller_depth));
+    const auto reported = reported_callers(impact.analysis, caller_depth);
+    StringSet impacted;
+    std::vector<std::string> unknown;
+    for (const std::string& anchor : impact.changed_anchors) {
+        const auto known = reported.find(anchor);
+        if (known == reported.end())
+            unknown.push_back(anchor);
+        else
+            impacted.insert(known->second.begin(), known->second.end());
+    }
+    AUGUR_TRY(const std::vector<std::string> asked,
+              anatomia.collect_callers(repo_path, unknown, caller_depth));
+    impacted.insert(asked.begin(), asked.end());
+    for (const std::string& anchor : impact.changed_anchors) impacted.erase(anchor);
+    impact.impacted_anchors.assign(impacted.begin(), impacted.end());
     return impact;
 }
 

@@ -37,6 +37,48 @@ LAPILLI_TEST("呼び出し元を決めた段までたどる") {
     LAPILLI_CHECK((impacted == std::vector<std::string>{"b", "c", "d"}));
 }
 
+LAPILLI_TEST("PR の影響は、分析に入っていれば 1 回の起動で決め、足りない分だけ聞く") {
+    const std::string review =
+        "if (command === 'callers') { require_callers(); } else "
+        "process.stdout.write(JSON.stringify({"
+        " temporary: true, diff: { available: true, files: [], anchors: { added: ['new'], changed: "
+        "['a'],"
+        " all: ['a', 'new'] } }, domain: { targetDomains: [], dualLayer: { unclassifiedAnchors: [] "
+        "} },"
+        " quality: { changedFunctions: [] }, architecture: { changedViolations: [] },"
+        " asked: process.argv.slice(2).join(' '), ...extra }));\n";
+    const auto stand = [&](const std::string& extra, const std::string& callers) {
+        return Stand("const extra = " + extra + ";\nconst require_callers = () => {" + callers +
+                     "};\n" + review);
+    };
+    const std::string refuse = "process.stderr.write('起動しすぎ'); process.exit(4);";
+    const std::string answer =
+        "const hit = (anchor) => ({ name: anchor, signature: '', filePath: 'a.ts', startLine: 1,"
+        " endLine: 2, anchor, fanIn: 0, fanOut: 0 });"
+        " process.stdout.write(JSON.stringify({ hits: name === 'a' ? [hit('c')] : [hit('a')] }));";
+    const std::vector<std::string> expected{"c"};
+    const auto run = [](const Stand& at) { return analyze_pr(at.anatomia, ".", "main", 2); };
+
+    const auto listed =
+        stand("{ impact: { callerDepth: 2, callers: { a: ['c'], new: ['a'] } } }", refuse);
+    const auto once = run(listed).value();
+    LAPILLI_CHECK((once.changed_anchors == std::vector<std::string>{"a", "new"}));
+    LAPILLI_CHECK(once.impacted_anchors == expected);
+    LAPILLI_CHECK(
+        once.analysis.at("asked").get<std::string>().ends_with("--base main --caller-depth 2"));
+
+    // 引数を知らない版の Anatomia、ほかの段数、一部だけのもの
+    LAPILLI_CHECK(run(stand("{}", answer)).value().impacted_anchors == expected);
+    LAPILLI_CHECK(run(stand("{ impact: { callerDepth: 1, callers: { a: [], new: [] } } }", answer))
+                      .value()
+                      .impacted_anchors == expected);
+    LAPILLI_CHECK(run(stand("{ impact: { callerDepth: 2, callers: { new: ['a'] } } }", answer))
+                      .value()
+                      .impacted_anchors == expected);
+    LAPILLI_CHECK_EQ(run(stand("{}", refuse)).error().message,
+                     std::string("Anatomia exited 4: 起動しすぎ"));
+}
+
 LAPILLI_TEST("失敗の理由を伝える") {
     const Stand broken("process.stderr.write('壊れた'); process.exit(3);"),
         text("process.stdout.write('not json');"), shape("process.stdout.write('{}');");

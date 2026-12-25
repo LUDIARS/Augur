@@ -109,6 +109,46 @@ LAPILLI_TEST("呼び出し元の失敗は、計画の失敗になる") {
                      std::string("Anatomia exited 3: x"));
 }
 
+LAPILLI_TEST("呼び出し元は分析に入っているものを使い、無いときだけ聞く") {
+    int asked = 0;
+    std::optional<int> depth;
+    const auto impacted = [&](const char* impact, const char* source) {
+        const Repo repo;
+        PlanDependencies dependencies = offline();
+        dependencies.analyze = [&](const std::string&, const std::optional<std::string>&,
+                                   const std::optional<int>& caller_depth) {
+            depth = caller_depth;
+            Json review = analysis();
+            review["quality"]["changedFunctions"][0]["fanIn"] = 2;
+            if (impact != nullptr) review["impact"] = json(impact);
+            return Expected<Json>(std::move(review));
+        };
+        dependencies.callers = [&](const std::string&, const std::string&, int) {
+            ++asked;
+            return Expected<std::vector<Json>>(std::vector<Json>{json(R"({"anchor":"z"})"),
+                                                                 json(R"({"anchor":"c"})"),
+                                                                 json(R"({"anchor":"anchor-a"})")});
+        };
+        const Json made =
+            create_test_plan(repo.path, json(source), repo.plans, repo.runs(), dependencies)
+                .value();
+        return made.at("targets")[0].at("impacted").get<Strings>();
+    };
+    const Strings both{"c", "z"};
+    const char* pr = R"({"type":"pr","base":"main"})";
+    LAPILLI_CHECK(
+        impacted(R"({"callerDepth":2,"callers":{"anchor-a":["c","anchor-a","z"]}})", pr) == both);
+    LAPILLI_CHECK_EQ(asked, 0);
+    LAPILLI_CHECK(depth == 2);
+    LAPILLI_CHECK(impacted(nullptr, pr) == both);
+    LAPILLI_CHECK_EQ(asked, 1);
+    LAPILLI_CHECK(impacted(R"({"callerDepth":1,"callers":{"anchor-a":[]}})", pr) == both);
+    LAPILLI_CHECK_EQ(asked, 2);
+    LAPILLI_CHECK(impacted(nullptr, R"({"type":"pr","base":"main","noImpact":true})").empty());
+    LAPILLI_CHECK_EQ(asked, 2);
+    LAPILLI_CHECK(!depth);
+}
+
 LAPILLI_TEST("Web/API には既定の番人と、Elegantia の予算ごとの番人を置く") {
     const Repo repo;
     const Json result = plan(repo, analysis(), web_api(budgets()));

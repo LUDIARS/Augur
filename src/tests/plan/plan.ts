@@ -10,6 +10,7 @@ import {
   find as anatomiaFind,
   parsePrDiffReview,
   prReview,
+  reportedCallers,
   where as anatomiaWhere,
   type AnatomiaSymbolHit,
   type PrDiffReview,
@@ -74,7 +75,8 @@ export type TestPlanInput = z.infer<typeof testPlanInputSchema>;
 export interface TestPlanDependencies extends LatencyPlanDependencies {
   planStore: PlanStore;
   runStore: RunStore;
-  analyze: (repoPath: string, base?: string) => Promise<PrDiffReview>;
+  /** `callerDepth` asks for the changed functions' callers in the same analysis. */
+  analyze: (repoPath: string, base?: string, callerDepth?: number) => Promise<PrDiffReview>;
   domains: (repoPath: string) => Promise<ProgramDomainDiagnosis>;
   callers: (name: string, repoPath: string, depth: number) => Promise<AnatomiaSymbolHit[]>;
   find: (name: string, repoPath: string) => Promise<AnatomiaSymbolHit[]>;
@@ -105,7 +107,7 @@ export async function plan(
 
   const analysis = input.source.type === 'experience'
     ? parseAnalysis(input.source.analysis)
-    : await analysisFor(input.source, repoPath, dependencies.analyze ?? prReview);
+    : await analysisFor(input.source, repoPath, dependencies.analyze ?? prReview, config.impact.callerDepth);
   if (analysis === undefined) throw new TestPlanInputError('experience planning requires analysis for program-domain placement');
   assertAnalysisContract(analysis);
   const sourceType = input.source.type;
@@ -138,6 +140,7 @@ export async function plan(
 
   const impacted = await impactByAnchor(
     [...analysis.diff.anchors.added, ...analysis.diff.anchors.changed],
+    reportedCallers(analysis, config.impact.callerDepth),
     new Map(analysis.quality.changedFunctions.map((metric) => [metric.anchor, metric.fanIn])),
     repoPath,
     config,
@@ -240,7 +243,8 @@ async function planIncident(
 async function analysisFor(
   source: z.infer<typeof prSourceSchema>,
   repoPath: string,
-  analyze: (repoPath: string, base?: string) => Promise<PrDiffReview>,
+  analyze: TestPlanDependencies['analyze'],
+  callerDepth: number,
 ): Promise<PrDiffReview> {
   if (source.analysis !== undefined) return parseAnalysis(source.analysis)!;
   if (source.analysisFile !== undefined) {
@@ -252,7 +256,7 @@ async function analysisFor(
     }
     return parseAnalysis(raw)!;
   }
-  return await analyze(repoPath, source.base);
+  return await analyze(repoPath, source.base, source.noImpact === true ? undefined : callerDepth);
 }
 
 function parseAnalysis(raw: unknown): PrDiffReview | undefined {
@@ -271,6 +275,7 @@ function assertAnalysisContract(analysis: PrDiffReview): void {
 
 async function impactByAnchor(
   anchors: readonly string[],
+  reported: ReadonlyMap<string, readonly string[]>,
   fanInByAnchor: ReadonlyMap<string, number>,
   repoPath: string,
   config: TestsConfig,
@@ -283,10 +288,13 @@ async function impactByAnchor(
   const worker = async (): Promise<void> => {
     while (cursor < pending.length) {
       const anchor = pending[cursor++]!;
-      output[anchor] = noImpact || fanInByAnchor.get(anchor) === 0 ? [] : (await call(anchor, repoPath, config.impact.callerDepth))
-      .flatMap((hit) => hit.anchor === null || hit.anchor === anchor ? [] : [hit.anchor])
-      .filter((value, index, array) => array.indexOf(value) === index)
-      .sort();
+      if (noImpact || fanInByAnchor.get(anchor) === 0) {
+        output[anchor] = [];
+        continue;
+      }
+      const found = reported.get(anchor)
+        ?? (await call(anchor, repoPath, config.impact.callerDepth)).flatMap((hit) => hit.anchor === null ? [] : [hit.anchor]);
+      output[anchor] = [...new Set(found)].filter((caller) => caller !== anchor).sort();
     }
   };
   await Promise.all(Array.from({ length: Math.min(4, pending.length) }, worker));

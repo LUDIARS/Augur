@@ -87,6 +87,13 @@ const prDiffReviewSchema = z.object({
   }).passthrough(),
 }).passthrough();
 
+// `pr-review --caller-depth <n>`. An Anatomia without that flag ignores it and omits the field,
+// so this is read apart from the review contract and its absence is never an error.
+const callerImpactSchema = z.object({
+  callerDepth: z.number().int().nonnegative(),
+  callers: z.record(z.array(z.string())),
+});
+
 const entryPointGraphSchema = z.object({
   entries: z.array(z.object({
     id: z.string(),
@@ -113,16 +120,35 @@ export interface PrImpact {
 }
 
 export async function analyzePr(repoPath: string, base?: string, callerDepth = 2): Promise<PrImpact> {
-  const analysis = await prReview(repoPath, base);
+  const analysis = await prReview(repoPath, base, callerDepth);
   const changedAnchors = extractChangedAnchors(analysis);
-  const impactedAnchors = await collectCallers(repoPath, changedAnchors, callerDepth);
+  const reported = reportedCallers(analysis, callerDepth);
+  const direct = new Set(changedAnchors);
+  const known = changedAnchors.filter((anchor) => reported.has(anchor));
+  const impactedAnchors = uniqueStrings([
+    ...known.flatMap((anchor) => reported.get(anchor)!.filter((caller) => !direct.has(caller))),
+    ...(await collectCallers(repoPath, changedAnchors.filter((anchor) => !reported.has(anchor)), callerDepth))
+      .filter((caller) => !direct.has(caller)),
+  ]);
   return { analysis, changedAnchors, impactedAnchors };
 }
 
-export async function prReview(repoPath: string, base?: string): Promise<PrDiffReview> {
+/** With `callerDepth`, Anatomia is asked to list the changed functions' callers in the same run. */
+export async function prReview(repoPath: string, base?: string, callerDepth?: number): Promise<PrDiffReview> {
   const args = ['pr-review', '--repo', resolve(repoPath), '--json'];
   if (base !== undefined && base !== '') args.push('--base', base);
+  if (callerDepth !== undefined) args.push('--caller-depth', String(callerDepth));
   return prDiffReviewSchema.parse(await runAnatomia(args));
+}
+
+/**
+ * Callers the review already lists, by changed anchor. Empty when the review has none for exactly
+ * this depth (an older Anatomia, or a review made elsewhere); ask `callers` for the anchors it lacks.
+ */
+export function reportedCallers(analysis: PrDiffReview, callerDepth: number): ReadonlyMap<string, readonly string[]> {
+  const impact = callerImpactSchema.safeParse((analysis as Record<string, unknown>).impact);
+  if (!impact.success || impact.data.callerDepth !== callerDepth) return new Map();
+  return new Map(Object.entries(impact.data.callers));
 }
 
 export async function domainsProgram(repoPath: string): Promise<ProgramDomainDiagnosis> {

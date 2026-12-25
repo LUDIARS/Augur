@@ -91,9 +91,8 @@ inline Json program() {
 // どこにも問い合わせない
 inline PlanDependencies offline() {
     PlanDependencies out;
-    out.analyze = [](const std::string&, const std::optional<std::string>&) {
-        return Expected<Json>(analysis());
-    };
+    out.analyze = [](const std::string&, const std::optional<std::string>&,
+                     const std::optional<int>&) { return Expected<Json>(analysis()); };
     out.domains = [](const std::string&) { return Expected<Json>(program()); };
     out.callers = [](const std::string&, const std::string&, int) {
         return Expected<std::vector<Json>>(std::vector<Json>{});
