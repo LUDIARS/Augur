@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.ts';
+import { createApiHealthRoute } from '../../src/routes/health.ts';
 import { planResponseSchema } from '../../src/schema/index.ts';
 
 // API tests per spec/interface/http-api.md and the test strategy, using
@@ -14,6 +15,23 @@ async function postPlans(body: string): Promise<Response> {
     body,
   });
 }
+
+describe('GET /api/health', () => {
+  const health = async (env: NodeJS.ProcessEnv): Promise<unknown> => (
+    await (await createApiHealthRoute(env).request('/health')).json()
+  );
+
+  it('answers in the form every service shares', async () => {
+    const response = await app.request('/api/health');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ ok: true, service: 'augur' });
+  });
+
+  it('names the version the process was started with', async () => {
+    expect(await health({ EXCUBITOR_SERVICE_VERSION: '1.2.3' })).toEqual({ ok: true, service: 'augur', version: '1.2.3' });
+    expect(await health({})).toEqual({ ok: true, service: 'augur', version: 'unknown' });
+  });
+});
 
 describe('GET /v1/health', () => {
   it('returns ok', async () => {

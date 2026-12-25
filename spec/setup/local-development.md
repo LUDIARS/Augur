@@ -77,7 +77,7 @@ npm run golden:update  # regenerate golden expectations (explicit, never automat
 
 1. `npm install` (with dev dependencies; if your shell exports `NODE_ENV=production`, run `NODE_ENV=development npm install --include=dev`)
 2. Use `npm start` (or `npm run dev` while editing) for the optional HTTP API.
-3. Call `GET http://127.0.0.1:4210/v1/health` or a `/v1/tests/*` route.
+3. Call `GET http://127.0.0.1:4210/api/health` or a `/v1/tests/*` route.
 4. Use `node bin/augur.mjs mcp` for stdio clients; it does not open a port.
 5. Use `node bin/augur.mjs tests ...` when no adapter process is needed.
 

@@ -22,7 +22,7 @@ services:
     log_path: ${ARS_ROOT}/logs/augur
     health:
       type: http
-      url: http://127.0.0.1:4210/v1/health
+      url: http://127.0.0.1:4210/api/health
       interval_sec: 30
     provides:
       # `augur serve` は loopback にのみ bind するため、${host} ではなく

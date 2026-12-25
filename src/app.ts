@@ -12,7 +12,7 @@ import { EmptyBundleError, RunHeadMismatchError } from './tests/run.ts';
 import { TestPlanInputError } from './tests/plan/plan.ts';
 import { AuthoringConfigurationError } from './tests/author/author.ts';
 import { internalError } from "./routes/errors.ts";
-import { healthRoute } from "./routes/health.ts";
+import { createApiHealthRoute, healthRoute } from "./routes/health.ts";
 import { plansRoute } from "./routes/plans.ts";
 import { createTestsRoute } from './routes/tests.ts';
 
@@ -23,6 +23,7 @@ export type AppLogger = { error: (obj: unknown, msg?: string) => void };
 
 export function createApp(logger?: AppLogger, operations?: TestOperations): Hono {
   const app = new Hono();
+  app.route("/api", createApiHealthRoute());
   app.route("/v1", healthRoute);
   app.route("/v1", plansRoute);
   app.route('/v1', createTestsRoute(operations));
