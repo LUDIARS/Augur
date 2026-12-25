@@ -245,9 +245,10 @@ Expected<Done> update_registry(const std::string& repo_path,
                                const std::function<Expected<TestRecords>(TestRecords)>& update) {
     const std::string path = registry_path(repo_path);
     AUGUR_TRY([[maybe_unused]] const Done made, make_directories(resolve_path(path, "..")));
-    AUGUR_TRY([[maybe_unused]] const ExclusiveLock lock,
-              ExclusiveLock::acquire(path + ".lock", std::chrono::seconds(2),
-                                     failed("test registry is busy")));
+    AUGUR_TRY(
+        [[maybe_unused]] const ExclusiveLock lock,
+        ExclusiveLock::acquire(path + ".lock", std::chrono::seconds(2),
+                               because(failed("test registry is busy"), "registry-changed", true)));
     AUGUR_TRY(TestRecords current, load_registry(repo_path));
     AUGUR_TRY(const TestRecords records, update(std::move(current)));
     return write_registry(repo_path, records);

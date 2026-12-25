@@ -5,6 +5,7 @@
 #include "ledger/bundle.hpp"
 #include "ledger/run_store.hpp"
 #include "support/error.hpp"
+#include "support/steps.hpp"
 
 #include <optional>
 #include <string>
@@ -21,6 +22,9 @@ struct RunInput {
 };
 
 // 記録を保存して返す。対象が 0 件なら exit_code 3 の失敗 ("test bundle is empty")
-Expected<RunRecord> execute_run(const RunInput& input, const AugurConfig& config, RunStore& store);
+// root には、spec/interface/test-operations.md の test.run の単位を足す。root を渡したときは、
+// 記録を先に残し、台帳を更新できなくても失敗にしない。reused には、前の記録を返したかが入る
+Expected<RunRecord> execute_run(const RunInput& input, const AugurConfig& config, RunStore& store,
+                                const Step& root = Step(), bool* reused = nullptr);
 
 } // namespace augur

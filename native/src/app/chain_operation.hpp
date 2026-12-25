@@ -7,6 +7,7 @@
 #include "support/steps.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <span>
 #include <string>
@@ -38,6 +39,8 @@ struct ChainOperation {
     // 要求を確かめる。params に ctx は入っていない
     BasicExpected<ChainWork, ChainRefusal> (*prepare)(const zod::Json& params, const Io& io);
 };
+
+std::span<const ChainOperation> ledger_chains();
 
 // augur chain <操作>。終了コードを返す。結果は終端の封筒で読み、終了コードでは決めない
 Expected<int> serve_chain(std::span<const ChainOperation> operations, const Invocation& invocation,

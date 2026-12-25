@@ -7,6 +7,7 @@
 
 #include "lapilli/process.hpp"
 
+#include <atomic>
 #include <optional>
 #include <span>
 #include <string>
@@ -23,6 +24,8 @@ struct BusOutput {
     bool timed_out = false;
     // 標準出力が上限 (64 MiB) を超えたので止めた
     bool output_limit = false;
+    // stop で止めた
+    bool stopped = false;
 };
 
 struct BusInput {
@@ -30,6 +33,8 @@ struct BusInput {
     std::vector<std::string> argv;
     lapilli::process::EnvList env;
     double timeout_ms = 0;
+    // 真になったら、動いているものを子孫ごと止める
+    const std::atomic<bool>* stop = nullptr;
 };
 
 // 時間切れと出力の超過では孫まで止める。起動できなかったことも結果に入れて返す

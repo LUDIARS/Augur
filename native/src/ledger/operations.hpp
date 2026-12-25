@@ -29,11 +29,13 @@ Expected<TestRecords> list_tests(const std::string& repo_path, const TestQuery& 
 Expected<zod::Json> catalog(const AugurConfig& config, const std::string& repo_path);
 
 // 対象が 0 件なら exit_code 3
-Expected<RunRecord> run(const AugurConfig& config, const RunInput& input);
+Expected<RunRecord> run(const AugurConfig& config, const RunInput& input, const Step& root = Step(),
+                        bool* reused = nullptr);
 // Revisor が起動する実行計画 (spec/interface/execution-plan.md)。何も起動しない。
 // 選ばれたテストが 0 件なら空
 Contracted<std::optional<ExecutionPlan>> exec_plan(const AugurConfig& config,
-                                                   const ExecPlanInput& input);
+                                                   const ExecPlanInput& input,
+                                                   const Step& root = Step());
 // 1 つのノードの結果を読む: { nodeId, results }。状態を持たない
 Contracted<zod::Json> ingest(const std::string& plan_path, const std::string& outcome_path);
 // 全ノードの結果から記録を確定して保存する。台帳は書き換えない

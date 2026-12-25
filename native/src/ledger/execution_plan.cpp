@@ -484,9 +484,12 @@ std::string plan_digest_of(Json plan) {
     return digest_of(plan);
 }
 
-Contracted<std::optional<ExecutionPlan>> build_execution_plan(const ExecPlanInput& input,
-                                                              const AugurConfig& config,
-                                                              const RunStore& store) {
+namespace {
+
+// select は束を選び終えるまで、order は計画ができるまで
+Contracted<std::optional<ExecutionPlan>> build(const ExecPlanInput& input,
+                                               const AugurConfig& config, const RunStore& store,
+                                               Step& select, Step& order_step) {
     if (input.plan_schema && *input.plan_schema != 1)
         return contract_error("schema_unsupported",
                               "execution plan schema " +
@@ -532,7 +535,7 @@ Contracted<std::optional<ExecutionPlan>> build_execution_plan(const ExecPlanInpu
         if (request.kind == "pr") {
             AUGUR_TRY(const PrImpact impact,
                       or_internal(analyze_pr(Anatomia::locate(config.home), repo_path,
-                                             request.selector, tests.caller_depth)));
+                                             request.selector, tests.caller_depth, select)));
             anchors = impact.changed_anchors;
             anchors.insert(anchors.end(), impact.impacted_anchors.begin(),
                            impact.impacted_anchors.end());
@@ -550,6 +553,8 @@ Contracted<std::optional<ExecutionPlan>> build_execution_plan(const ExecPlanInpu
         }
     }
     if (selected_by.empty()) return std::optional<ExecutionPlan>();
+    select.done({{"tests", selected_by.size()}});
+    if (!order_step.start()) return contract_error("internal", stopped_error().message);
 
     // 2. requires をたどって閉じ、入った setup の cleanup を足す
     Strings included; // 入った順
@@ -836,6 +841,35 @@ Contracted<std::optional<ExecutionPlan>> build_execution_plan(const ExecPlanInpu
     plan["planDigest"] = digest;
     AUGUR_TRY(ExecutionPlan parsed, or_internal(parse_with(*execution_plan_schema(), plan)));
     return std::optional<ExecutionPlan>(std::move(parsed));
+}
+
+// 途中の状態を知らせるときの理由。符号の _ を - に替えたもの
+Error reason_of(const ContractError& error) {
+    std::string reason = error.code == "internal" ? "internal-error" : error.code;
+    std::replace(reason.begin(), reason.end(), '_', '-');
+    return because(failed(error.message, error.exit_code()), reason);
+}
+
+} // namespace
+
+Contracted<std::optional<ExecutionPlan>> build_execution_plan(const ExecPlanInput& input,
+                                                              const AugurConfig& config,
+                                                              const RunStore& store,
+                                                              const Step& root) {
+    Step select = root.begin({.name = "select"});
+    Step order = root.plan({.name = "order", .after = select.unit()});
+    auto plan = build(input, config, store, select, order);
+    if (plan && *plan) {
+        order.done({{"nodes", (*plan)->at("nodes").size()}});
+        return plan;
+    }
+    // 動いている方だけに知らせる
+    const Error why = root.stop_requested() ? stopped_error()
+                      : plan ? because(failed("test bundle is empty", 3), "bundle-empty")
+                             : reason_of(plan.error());
+    select.fail(why);
+    order.fail(why);
+    return plan;
 }
 
 } // namespace augur

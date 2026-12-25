@@ -67,9 +67,15 @@ augur chain <操作の名前>
 
 ## 使える操作
 
-まだ無い。操作ごとに足す。
+| 操作 | 定義 |
+|---|---|
+| `test.run` | [test-operations.md](./test-operations.md#testrun) |
+| `test.execution.plan` | [test-operations.md](./test-operations.md#testexecutionplan) |
+
+`bin/native.json` に `chain` を載せたので、C++ の実行ファイルがあれば `node bin/augur.mjs chain <操作>` でも動く。無ければ、
+Node 版が `unknown command` で断る。
 
 ## 確かめ方
 
-`native/tests/app/test_chain.cpp` が決まりを、`native/tests/app/chain_process.mjs` が本物のプロセスと管での動き
+操作ごとの受け入れケースは `native/tests/ledger/chains.mjs` などが、本物の `augur` で確かめる。`native/tests/app/test_chain.cpp` が決まりを、`native/tests/app/chain_process.mjs` が本物のプロセスと管での動き
 (標準入力を閉じない相手、取消、読む相手がいなくなったとき) を確かめる。

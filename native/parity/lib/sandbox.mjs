@@ -5,12 +5,14 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const augurRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 export const REPOSITORY = "Example/Repo";
 const FIXED_DATE = "2026-01-02T03:04:05Z";
+// Windows programs (sockets, node, git) do not start without these.
+const WINDOWS = ["SystemRoot", "ComSpec", "PATHEXT", "TEMP", "TMP", "USERPROFILE"];
 
 export function testId(file, name, repository = REPOSITORY) {
   return `t-${createHash("sha1").update(`${repository}\n${file}\n${name}`).digest("hex").slice(0, 12)}`;
@@ -47,7 +49,8 @@ export class Sandbox {
     this.bin = join(this.root, "bin");
     for (const path of [this.repo, this.data, this.logs, this.bin]) mkdirSync(path, { recursive: true });
     this.env = {
-      PATH: `${this.bin}:${process.env.PATH}`,
+      ...(process.platform === "win32" ? Object.fromEntries(WINDOWS.flatMap((name) => (process.env[name] === undefined ? [] : [[name, process.env[name]]]))) : {}),
+      PATH: `${this.bin}${delimiter}${process.env.PATH}`,
       HOME: this.root,
       LANG: "C.UTF-8",
       TZ: "UTC",
