@@ -372,7 +372,11 @@ inline void rotate_if_stale(const std::filesystem::path& directory, const std::f
 // 警告をエラーにする構成でビルドを止める) なので、char8_t がある処理系では u8string から作る。
 inline std::filesystem::path utf8_path(const std::string& text) {
 #if defined(__cpp_char8_t)
-  return std::filesystem::path(std::u8string(text.begin(), text.end()));
+  // 1 文字ずつ明示して変える。範囲から作ると、MSVC がヘッダーの中の符号の変換を警告する
+  std::u8string name;
+  name.reserve(text.size());
+  for (const char unit : text) name.push_back(static_cast<char8_t>(unit));
+  return std::filesystem::path(name);
 #else
   return std::filesystem::u8path(text);
 #endif
