@@ -1,0 +1,14 @@
+{
+  "name": "contract-proof",
+  "description": "C++ の契約の動作前検証。 clang の構文木と契約ファイルから関数ごとに示すべき式を作り、 並べて解き、 証明済み・条件つき・反例あり・不明・対象外に分ける。 値の出どころの宣言と呼び出し側の突き合わせも担う。 実行時の観測と集計は contract-observation。",
+  "presetRules": [],
+  "templateRules": [],
+  "membership": [
+    {
+      "pathPattern": "(^|/)prototypes/contract-proof/(?:.*/)?[^/]+$"
+    }
+  ],
+  "specRefs": [
+    "spec/plan/2026-12-31-contract-proof.md"
+  ]
+}

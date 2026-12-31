@@ -23,3 +23,7 @@ coverage/
 native/build/
 /bin/augur
 /bin/augur.exe
+
+# 試作の組み立て先
+prototypes/*/build/
+prototypes/*/.cache/
